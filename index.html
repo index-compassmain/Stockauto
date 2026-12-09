@@ -3027,6 +3027,24 @@
         }
       }
 
+      function applySnapshotMarginRatios(json) {
+        if (!json || typeof json !== 'object') return false;
+        let applied = false;
+        const m0050 = Number(json.marginRatio);
+        const mOtc = Number(json.otcMarginRatio);
+        if (Number.isFinite(m0050) && m0050 > 50 && m0050 < 400) {
+          state.twWater.marginRatio = Number(m0050.toFixed(1));
+          state.twWater.hasSnapshotMargin = true;
+          applied = true;
+        }
+        if (Number.isFinite(mOtc) && mOtc > 50 && mOtc < 400) {
+          state.twWater.otcMarginRatio = Number(mOtc.toFixed(1));
+          state.twWater.hasSnapshotOtcMargin = true;
+          applied = true;
+        }
+        return applied;
+      }
+
       async function fetchAutomatedBreadthSnapshot() {
         const snapshotUrl = window.__BREADTH_SNAPSHOT_URL__ || './data/market-snapshot.json';
         const B_CACHE_KEY = 'index_compass_tv_breadth_v1';
@@ -3035,6 +3053,7 @@
           if (res.ok) {
             const json = await res.json();
             applySnapshotSectorsToFlywheel(json);
+            applySnapshotMarginRatios(json);
             const mm20 = clampBreadthPct(json?.mm20);
             const s5fi50 = clampBreadthPct(json?.s5fi50);
             if (mm20 !== null && s5fi50 !== null) {
@@ -3046,6 +3065,8 @@
                 asOfDate: String(json?.labelDate || json?.asOfDate || json?.tradeDate || ''),
                 spxClose: typeof json?.spxClose === 'number' && Number.isFinite(json.spxClose) ? json.spxClose : null,
                 rspClose: typeof json?.rspClose === 'number' && Number.isFinite(json.rspClose) ? json.rspClose : null,
+                marginRatio: Number.isFinite(Number(json?.marginRatio)) ? Number(json.marginRatio) : null,
+                otcMarginRatio: Number.isFinite(Number(json?.otcMarginRatio)) ? Number(json.otcMarginRatio) : null,
                 sourceLabel: String(json?.sourceLabel || json?.source || 'TradingView 自動快照')
               };
               try { localStorage.setItem(B_CACHE_KEY, JSON.stringify(normalized)); } catch (_) {}
@@ -3058,6 +3079,7 @@
           const cachedRaw = localStorage.getItem(B_CACHE_KEY);
           if (cachedRaw) {
             const cached = JSON.parse(cachedRaw);
+            applySnapshotMarginRatios(cached);
             if (typeof cached?.mm20 === 'number' && typeof cached?.s5fi50 === 'number') {
               return cached;
             }
@@ -3100,8 +3122,8 @@
                 const idxChgFactor = officialTwse ? (1 + (officialTwse.chgPct / 100)) : 1;
                 const estMaint = Number((state.twWater.marginRatio * idxChgFactor / Math.pow(balRatio, 0.35)).toFixed(1));
                 if (estMaint > 110 && estMaint < 220) {
-                  state.twWater.marginRatio = estMaint;
-                  state.twWater.otcMarginRatio = Number((estMaint - 3.2).toFixed(1));
+                  if (!state.twWater.hasSnapshotMargin) state.twWater.marginRatio = estMaint;
+                  if (!state.twWater.hasSnapshotOtcMargin) state.twWater.otcMarginRatio = Number((estMaint - 3.2).toFixed(1));
                 }
               }
             }
