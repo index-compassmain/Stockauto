@@ -168,15 +168,15 @@
           <div class="bg-white rounded-2xl p-3 border border-[#E5E3DC] space-y-1.5 text-[12px]">
             <div class="flex items-center justify-between border-b border-[#F0EFEA] pb-1">
               <span class="text-[#6B6A65] font-semibold">10 日線</span>
-              <span id="tw-ma10d-val" class="font-mono-num font-bold text-[#1C1C1A]">37,935.40 · 向上</span>
+              <span id="tw-ma10d-val" class="font-mono-num font-bold text-[#1C1C1A]">40,054.73 · 向上</span>
             </div>
             <div class="flex items-center justify-between border-b border-[#F0EFEA] pb-1">
               <span class="text-[#6B6A65] font-semibold">10 週線</span>
-              <span id="tw-ma10w-val" class="font-mono-num font-bold text-[#1C1C1A]">49,340.56 · 向下</span>
+              <span id="tw-ma10w-val" class="font-mono-num font-bold text-[#1C1C1A]">44,076.29 · 向下</span>
             </div>
             <div class="flex items-center justify-between">
               <span class="text-[#6B6A65] font-semibold">10 月線</span>
-              <span id="tw-ma10m-val" class="font-mono-num font-bold text-[#1C1C1A]">35,563.57 · 向上</span>
+              <span id="tw-ma10m-val" class="font-mono-num font-bold text-[#1C1C1A]">43,324.90 · 向上</span>
             </div>
           </div>
         </div>
@@ -829,13 +829,10 @@
         turnoverBillion: 6299.0,
         ma10d: 40054.73,
         ma10dDir: '向上',
-        ma10dDeduct: 37935.40,
         ma10w: 44076.29,
         ma10wDir: '向下',
-        ma10wDeduct: 49340.56,
         ma10m: 43324.90,
         ma10mDir: '向上',
-        ma10mDeduct: 35563.57,
         ma10mBiasPct: -10.04,
         drawdown20dPct: -7.29,
         volMultiple20d: 0.85,
@@ -1685,13 +1682,9 @@
       if (biasEl) {
         biasEl.innerHTML = `相對 10 月均線 <strong class="font-mono-num text-[#1C1C1A]">${sign}${Number(tw.ma10mBiasPct).toFixed(2)}%</strong>。冷、熱水判讀採 ±3% 乖離輔助。`;
       }
-      const fmtDeductStatus = (val, dir, deduct) => {
-        const num = (typeof deduct === 'number' && Number.isFinite(deduct)) ? deduct : val;
-        return `${Number(num).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · ${dir}`;
-      };
-      if (ma10dEl) ma10dEl.textContent = fmtDeductStatus(tw.ma10d, tw.ma10dDir, tw.ma10dDeduct);
-      if (ma10wEl) ma10wEl.textContent = fmtDeductStatus(tw.ma10w, tw.ma10wDir, tw.ma10wDeduct);
-      if (ma10mEl) ma10mEl.textContent = fmtDeductStatus(tw.ma10m, tw.ma10mDir, tw.ma10mDeduct);
+      if (ma10dEl) ma10dEl.textContent = `${Number(tw.ma10d).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · ${tw.ma10dDir}`;
+      if (ma10wEl) ma10wEl.textContent = `${Number(tw.ma10w).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · ${tw.ma10wDir}`;
+      if (ma10mEl) ma10mEl.textContent = `${Number(tw.ma10m).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · ${tw.ma10mDir}`;
 
       const sig1 = tw.maState === 'all_down' || tw.maState === 'long_down';
       const sig2 = Number(tw.belowMaPct) >= 35;
@@ -2313,55 +2306,40 @@
         ? dailyCloses.map(Number).filter(n => Number.isFinite(n) && n > 0)
         : [];
 
-      const totalSamples = validValues.length;
-      if (totalSamples < 2) {
-        return { value: null, prevValue: null, deductPrice: null, dir: '--', isUp: null, usedSamples: totalSamples, targetPeriod: period };
+      if (validValues.length < period) {
+        return { value: null, prevValue: null, deductPrice: null, dir: '--', isUp: null };
       }
 
-      // 以最後收盤日往回累積 period 筆有效樣本（若總樣本不足則取現有全部樣本動態調整）
-      const effPeriod = Math.min(period, totalSamples);
-      const currentMA = calcSMA(validValues, effPeriod);
+      const currentMA = calcSMA(validValues, period);
       if (currentMA === null) {
-        return { value: null, prevValue: null, deductPrice: null, dir: '--', isUp: null, usedSamples: effPeriod, targetPeriod: period };
+        return { value: null, prevValue: null, deductPrice: null, dir: '--', isUp: null };
       }
 
-      // 偉德扣抵邏輯：以最後收盤日往回推 effPeriod 個交易日作為扣抵基準價
-      const deductIdx = totalSamples > effPeriod ? (totalSamples - 1 - effPeriod) : 0;
-      const latestClose = validValues[totalSamples - 1];
-      const deductPrice = validValues[deductIdx];
-      const prevMA = totalSamples > effPeriod ? calcSMA(validValues.slice(0, -1), effPeriod) : null;
-      const diff = latestClose - deductPrice;
-      const epsilon = 1e-6;
+      // 偉德扣抵邏輯：比較最新收盤價與前第 N 日扣抵價
+      if (validValues.length > period) {
+        const latestClose = validValues[validValues.length - 1];
+        const deductPrice = validValues[validValues.length - 1 - period];
+        const prevMA = calcSMA(validValues.slice(0, -1), period);
+        const diff = latestClose - deductPrice;
+        const epsilon = 1e-6;
 
-      let dir = '持平';
-      let isUp = null;
-      if (diff > epsilon) {
-        dir = '向上';
-        isUp = true;
-      } else if (diff < -epsilon) {
-        dir = '向下';
-        isUp = false;
+        if (diff > epsilon) {
+          return { value: currentMA, prevValue: prevMA, deductPrice, dir: '向上', isUp: true };
+        }
+        if (diff < -epsilon) {
+          return { value: currentMA, prevValue: prevMA, deductPrice, dir: '向下', isUp: false };
+        }
+        return { value: currentMA, prevValue: prevMA, deductPrice, dir: '持平', isUp: null };
       }
 
-      return {
-        value: currentMA,
-        prevValue: prevMA,
-        deductPrice,
-        dir,
-        isUp,
-        usedSamples: effPeriod,
-        targetPeriod: period
-      };
+      return { value: currentMA, prevValue: null, deductPrice: null, dir: '持平', isUp: null };
     }
 
     function formatMAStatus(maInfo) {
-      const displayNum = (maInfo && typeof maInfo.deductPrice === 'number' && Number.isFinite(maInfo.deductPrice))
-        ? maInfo.deductPrice
-        : maInfo?.value;
-      if (displayNum == null || Number.isNaN(displayNum)) {
+      if (!maInfo || maInfo.value == null || Number.isNaN(maInfo.value)) {
         return '-- · --';
       }
-      const formatted = Number(displayNum).toLocaleString('en-US', {
+      const formatted = maInfo.value.toLocaleString('en-US', {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2
       });
@@ -2372,18 +2350,13 @@
       if (Array.isArray(input)) {
         const hasDateObj = input.some(item => item && typeof item === 'object' && item.date);
         if (hasDateObj) {
-          const dedupMap = new Map();
-          for (const item of input) {
-            if (!item || typeof item !== 'object' || !item.date) continue;
-            const c = Number(item.close);
-            if (!Number.isFinite(c) || c <= 0) continue;
-            const dStr = String(item.date).trim();
-            const parsed = new Date(dStr);
-            if (Number.isNaN(parsed.getTime())) continue;
-            dedupMap.set(dStr, { time: parsed.getTime(), close: c });
-          }
-          return Array.from(dedupMap.values())
-            .sort((a, b) => a.time - b.time)
+          return [...input]
+            .map(item => ({
+              date: new Date(item.date),
+              close: Number(item.close)
+            }))
+            .filter(item => !Number.isNaN(item.date.getTime()) && Number.isFinite(item.close) && item.close > 0)
+            .sort((a, b) => a.date - b.date)
             .map(d => d.close);
         }
         return input
@@ -2399,7 +2372,7 @@
     function updateThreeMovingAverages(input) {
       const dailyCloses = extractDailyCloses(input);
 
-      // 依最後收盤日往回累積 10 / 50 / 200 筆有效日線樣本動態計算均線與偉德扣抵
+      // 10 日線 = 10MA、10 週線 = 50MA、10 月線 = 200MA（皆採日線偉德扣抵判定）
       const ma10d = calcDailyMAWithWadeDeduct(dailyCloses, 10);
       const ma10w = calcDailyMAWithWadeDeduct(dailyCloses, 50);
       const ma10m = calcDailyMAWithWadeDeduct(dailyCloses, 200);
@@ -2407,17 +2380,14 @@
       if (ma10d.value !== null) {
         state.twWater.ma10d = Number(ma10d.value.toFixed(2));
         state.twWater.ma10dDir = ma10d.dir;
-        state.twWater.ma10dDeduct = ma10d.deductPrice;
       }
       if (ma10w.value !== null) {
         state.twWater.ma10w = Number(ma10w.value.toFixed(2));
         state.twWater.ma10wDir = ma10w.dir;
-        state.twWater.ma10wDeduct = ma10w.deductPrice;
       }
       if (ma10m.value !== null) {
         state.twWater.ma10m = Number(ma10m.value.toFixed(2));
         state.twWater.ma10mDir = ma10m.dir;
-        state.twWater.ma10mDeduct = ma10m.deductPrice;
       }
 
       const el10d = document.getElementById('tw-ma10d-val') || document.getElementById('tw-ma-10d');
@@ -2605,16 +2575,10 @@
 
       if (!forceFullRefresh && cachedPayload?.taiexSeries?.length > 15) {
         state.twWater.chartSeries = cachedPayload.taiexSeries;
-        const cachedMa = updateThreeMovingAverages(cachedPayload.taiexSeries);
-        const latestCachedClose = cachedPayload.taiexSeries[cachedPayload.taiexSeries.length - 1]?.close;
-        if (cachedMa.ma10m.value && latestCachedClose) {
-          state.twWater.ma10mBiasPct = Number((((latestCachedClose - cachedMa.ma10m.value) / cachedMa.ma10m.value) * 100).toFixed(2));
-        }
         if (cachedPayload.spxSeries?.length > 15) {
           state.twWater.spxChartSeries = cachedPayload.spxSeries;
         }
         renderTaiexChart();
-        updateTwWaterDashboard();
       }
 
       function parseRocDate(rocStr) {
@@ -2698,7 +2662,7 @@
       }
 
       async function fetchOfficialTwseHistory() {
-        const hasValidCache = !forceFullRefresh && Array.isArray(cachedPayload?.taiexSeries) && cachedPayload.taiexSeries.length >= 205;
+        const hasValidCache = !forceFullRefresh && Array.isArray(cachedPayload?.taiexSeries) && cachedPayload.taiexSeries.length >= 180;
         const monthDates = getRecentTwseMonthDates(hasValidCache ? 2 : 12);
         const monthlyPayloads = await Promise.all(
           monthDates.map(dtStr =>
@@ -2770,13 +2734,10 @@
           turnoverBillion: lastItem.turnoverBillion,
           latestDate: lastItem.date,
           ma10,
-          ma10Deduct: ma10d.deductPrice,
           ma10Dir: ma10d.dir !== '--' ? ma10d.dir : fallbackDeductDir(10),
           ma50,
-          ma50Deduct: ma10w.deductPrice,
           ma50Dir: ma10w.dir !== '--' ? ma10w.dir : fallbackDeductDir(50),
           ma200,
-          ma200Deduct: ma10m.deductPrice,
           ma200Dir: ma10m.dir !== '--' ? ma10m.dir : fallbackDeductDir(200),
           drawdown20dPct,
           volMultiple20d,
@@ -3126,13 +3087,10 @@
           }
           state.twWater.ma10d = Number(taiex.ma10.toFixed(2));
           state.twWater.ma10dDir = taiex.ma10Dir || '向下';
-          if (typeof taiex.ma10Deduct === 'number') state.twWater.ma10dDeduct = taiex.ma10Deduct;
           state.twWater.ma10w = Number(taiex.ma50.toFixed(2));
           state.twWater.ma10wDir = taiex.ma50Dir || '向下';
-          if (typeof taiex.ma50Deduct === 'number') state.twWater.ma10wDeduct = taiex.ma50Deduct;
           state.twWater.ma10m = Number(taiex.ma200.toFixed(2));
           state.twWater.ma10mDir = taiex.ma200Dir || '向上';
-          if (typeof taiex.ma200Deduct === 'number') state.twWater.ma10mDeduct = taiex.ma200Deduct;
           state.twWater.ma10mBiasPct = taiex.ma200 > 0
             ? Number((((taiex.last - taiex.ma200) / taiex.ma200) * 100).toFixed(2))
             : state.twWater.ma10mBiasPct;
