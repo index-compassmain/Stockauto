@@ -91,7 +91,6 @@
               <div class="flex items-baseline gap-2 flex-wrap">
                 <span id="tw-taiex-price" class="font-mono-num text-[18px] font-extrabold text-[#1C1C1A]">38,976.81</span>
                 <span id="tw-taiex-chg" class="font-mono-num text-[11px] font-bold text-[#B83A2D]">+90.53 (+0.23%)</span>
-                <span id="tw-header-turnover" class="px-2 py-0.5 rounded-md bg-white border border-[#DCD9D0] font-mono-num text-[11px] font-bold text-[#4A4945]">量 6,299.0 億</span>
               </div>
             </div>
 
@@ -311,13 +310,19 @@
               </span>
             </div>
             <div class="grid grid-cols-2 gap-1.5 bg-[#F6F5F0] rounded-xl px-2.5 py-1.5">
-              <div class="flex items-center justify-between pr-1.5 border-r border-[#DCD9D0]">
-                <span class="text-[11px] text-[#6B6A65]">0050均</span>
-                <span id="tw-margin-display" class="font-mono-num font-bold text-[#1F3A3D] text-[12.5px]">154.2%</span>
+              <div class="flex items-center justify-between gap-1 pr-1.5 border-r border-[#DCD9D0]">
+                <span class="text-[11px] text-[#6B6A65] shrink-0">上市</span>
+                <div class="flex items-baseline gap-1">
+                  <span id="tw-margin-display" class="font-mono-num font-bold text-[#1F3A3D] text-[12.5px]">154.2%</span>
+                  <span id="tw-margin-diff" class="font-mono-num font-bold text-[10px] text-[#6B6A65]"></span>
+                </div>
               </div>
-              <div class="flex items-center justify-between pl-1">
-                <span class="text-[11px] text-[#6B6A65]">上櫃</span>
-                <span id="tw-otc-margin-display" class="font-mono-num font-bold text-[#1F3A3D] text-[12.5px]">151.0%</span>
+              <div class="flex items-center justify-between gap-1 pl-1">
+                <span class="text-[11px] text-[#6B6A65] shrink-0">上櫃</span>
+                <div class="flex items-baseline gap-1">
+                  <span id="tw-otc-margin-display" class="font-mono-num font-bold text-[#1F3A3D] text-[12.5px]">151.0%</span>
+                  <span id="tw-otc-margin-diff" class="font-mono-num font-bold text-[10px] text-[#6B6A65]"></span>
+                </div>
               </div>
             </div>
           </div>
@@ -846,7 +851,9 @@
         maState: 'long_down',
         belowMaPct: 38,
         marginRatio: 154.2,
+        prevMarginRatio: null,
         otcMarginRatio: 151.0,
+        prevOtcMarginRatio: null,
         vix: 21,
         noWatchDays: 4,
         govStabilization: false,
@@ -1728,10 +1735,33 @@
       if (belowBar) belowBar.style.width = `${Math.min(100, Math.max(0, tw.belowMaPct))}%`;
       if (belowDisp) belowDisp.textContent = `${tw.belowMaPct}%`;
 
+      const renderMarginDelta = (el, cur, prev) => {
+        if (!el) return;
+        if (typeof cur !== 'number' || !Number.isFinite(cur) || typeof prev !== 'number' || !Number.isFinite(prev)) {
+          el.textContent = '';
+          return;
+        }
+        const diff = Number((cur - prev).toFixed(1));
+        const normalized = Object.is(diff, -0) ? 0 : diff;
+        if (normalized > 0) {
+          el.textContent = `▲${normalized.toFixed(1)}%`;
+          el.className = 'font-mono-num font-bold text-[10px] text-[#B83A2D]';
+        } else if (normalized < 0) {
+          el.textContent = `▼${Math.abs(normalized).toFixed(1)}%`;
+          el.className = 'font-mono-num font-bold text-[10px] text-[#3B7A75]';
+        } else {
+          el.textContent = '0.0%';
+          el.className = 'font-mono-num font-bold text-[10px] text-[#6B6A65]';
+        }
+      };
       const mDisp = document.getElementById('tw-margin-display');
+      const mDiffEl = document.getElementById('tw-margin-diff');
       const otcDisp = document.getElementById('tw-otc-margin-display');
+      const otcDiffEl = document.getElementById('tw-otc-margin-diff');
       if (mDisp) mDisp.textContent = `${Number(tw.marginRatio).toFixed(1)}%`;
+      renderMarginDelta(mDiffEl, Number(tw.marginRatio), tw.prevMarginRatio);
       if (otcDisp) otcDisp.textContent = `${Number(tw.otcMarginRatio).toFixed(1)}%`;
+      renderMarginDelta(otcDiffEl, Number(tw.otcMarginRatio), tw.prevOtcMarginRatio);
 
       const vixBar = document.getElementById('tw-vix-bar');
       const vixDisp = document.getElementById('tw-vix-display');
@@ -2464,7 +2494,6 @@
 
       const headerPriceEl = document.getElementById('tw-taiex-price');
       const headerChgEl = document.getElementById('tw-taiex-chg');
-      const headerTurnoverEl = document.getElementById('tw-header-turnover');
       if (headerPriceEl) {
         headerPriceEl.textContent = lastItem.close.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       }
@@ -2477,17 +2506,6 @@
         const upColor = isSpx ? 'text-[#3B7A75]' : 'text-[#B83A2D]';
         const dnColor = isSpx ? 'text-[#B83A2D]' : 'text-[#3B7A75]';
         headerChgEl.className = `font-mono-num text-[11px] font-bold ${isUp ? upColor : dnColor}`;
-      }
-      if (headerTurnoverEl) {
-        if (isSpx) {
-          headerTurnoverEl.classList.add('hidden');
-        } else {
-          const latestVolBillion = typeof lastItem.turnoverBillion === 'number' && lastItem.turnoverBillion > 0
-            ? lastItem.turnoverBillion
-            : Number(tw.turnoverBillion);
-          headerTurnoverEl.textContent = `量 ${latestVolBillion.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} 億`;
-          headerTurnoverEl.classList.remove('hidden');
-        }
       }
 
       const closes = data.map(d => d.close);
@@ -2632,12 +2650,6 @@
         if (hoverInfoEl) {
           const volPart = formattedVol ? ` | 量 ${formattedVol} 億` : '';
           hoverInfoEl.textContent = `${item.date} | ${item.close.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} 點 | ${sign}${item.chg.toFixed(2)} 點${volPart}`;
-        }
-        if (!isSpx && formattedVol) {
-          if (headerTurnoverEl) {
-            headerTurnoverEl.textContent = `量 ${formattedVol} 億`;
-            headerTurnoverEl.classList.remove('hidden');
-          }
         }
         renderTpexAtDate(item.date, isLatestDefault);
       };
@@ -3031,14 +3043,22 @@
         if (!json || typeof json !== 'object') return false;
         let applied = false;
         const m0050 = Number(json.marginRatio);
+        const prevM0050 = Number(json.prevMarginRatio);
         const mOtc = Number(json.otcMarginRatio);
+        const prevMOtc = Number(json.prevOtcMarginRatio);
         if (Number.isFinite(m0050) && m0050 > 50 && m0050 < 400) {
           state.twWater.marginRatio = Number(m0050.toFixed(1));
+          if (Number.isFinite(prevM0050) && prevM0050 > 50 && prevM0050 < 400) {
+            state.twWater.prevMarginRatio = Number(prevM0050.toFixed(1));
+          }
           state.twWater.hasSnapshotMargin = true;
           applied = true;
         }
         if (Number.isFinite(mOtc) && mOtc > 50 && mOtc < 400) {
           state.twWater.otcMarginRatio = Number(mOtc.toFixed(1));
+          if (Number.isFinite(prevMOtc) && prevMOtc > 50 && prevMOtc < 400) {
+            state.twWater.prevOtcMarginRatio = Number(prevMOtc.toFixed(1));
+          }
           state.twWater.hasSnapshotOtcMargin = true;
           applied = true;
         }
@@ -3066,7 +3086,9 @@
                 spxClose: typeof json?.spxClose === 'number' && Number.isFinite(json.spxClose) ? json.spxClose : null,
                 rspClose: typeof json?.rspClose === 'number' && Number.isFinite(json.rspClose) ? json.rspClose : null,
                 marginRatio: Number.isFinite(Number(json?.marginRatio)) ? Number(json.marginRatio) : null,
+                prevMarginRatio: Number.isFinite(Number(json?.prevMarginRatio)) ? Number(json.prevMarginRatio) : null,
                 otcMarginRatio: Number.isFinite(Number(json?.otcMarginRatio)) ? Number(json.otcMarginRatio) : null,
+                prevOtcMarginRatio: Number.isFinite(Number(json?.prevOtcMarginRatio)) ? Number(json.prevOtcMarginRatio) : null,
                 sourceLabel: String(json?.sourceLabel || json?.source || 'TradingView 自動快照')
               };
               try { localStorage.setItem(B_CACHE_KEY, JSON.stringify(normalized)); } catch (_) {}
@@ -3120,10 +3142,17 @@
               if (prevBal > 0 && todayBal > 0) {
                 const balRatio = todayBal / prevBal;
                 const idxChgFactor = officialTwse ? (1 + (officialTwse.chgPct / 100)) : 1;
-                const estMaint = Number((state.twWater.marginRatio * idxChgFactor / Math.pow(balRatio, 0.35)).toFixed(1));
+                const baseMaint = Number(state.twWater.marginRatio);
+                const estMaint = Number((baseMaint * idxChgFactor / Math.pow(balRatio, 0.35)).toFixed(1));
                 if (estMaint > 110 && estMaint < 220) {
-                  if (!state.twWater.hasSnapshotMargin) state.twWater.marginRatio = estMaint;
-                  if (!state.twWater.hasSnapshotOtcMargin) state.twWater.otcMarginRatio = Number((estMaint - 3.2).toFixed(1));
+                  if (!state.twWater.hasSnapshotMargin) {
+                    if (state.twWater.prevMarginRatio === null) state.twWater.prevMarginRatio = baseMaint;
+                    state.twWater.marginRatio = estMaint;
+                  }
+                  if (!state.twWater.hasSnapshotOtcMargin) {
+                    if (state.twWater.prevOtcMarginRatio === null) state.twWater.prevOtcMarginRatio = Number((baseMaint - 3.2).toFixed(1));
+                    state.twWater.otcMarginRatio = Number((estMaint - 3.2).toFixed(1));
+                  }
                 }
               }
             }
@@ -3319,8 +3348,7 @@
           minimumFractionDigits: 1,
           maximumFractionDigits: 1
         });
-        const headerTurnoverEl = document.getElementById('tw-header-turnover');
-        if (headerTurnoverEl && state.twWater.chartIndex !== 'SPX') {
+          if (headerTurnoverEl && state.twWater.chartIndex !== 'SPX') {
           headerTurnoverEl.textContent = `量 ${formattedTurnover} 億`;
         }
 
