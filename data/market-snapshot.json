@@ -399,14 +399,14 @@
       "isBreakout": false
     }
   ],
-  "tradeDate": "2026-12-09",
-  "labelDate": "12/09",
+ "tradeDate": "2026-12-08",
+  "labelDate": "12/08",
   "sourceLabel": "TradingView Data window",
-  "prevMm20": null,
-  "mm20": 1,
-  "prevS5fi50": null,
-  "s5fi50": 142.33,
-  "spxClose": 10.69,
-  "rspClose": 14.34,
+  "prevMm20": 41.75,
+  "mm20": 41.07,
+  "prevS5fi50": 60.87,
+  "s5fi50": 58.28,
+  "spxClose": null,
+  "rspClose": null,
   "tvUpdatedAt": "2026-12-09T13:34:13.588Z"
 }
