@@ -828,6 +828,10 @@
         taiexChgPts: 90.53,
         taiexChgPct: 0.23,
         turnoverBillion: 6299.0,
+        tpexClose: 258.40,
+        tpexChgPts: 0,
+        tpexChgPct: 0,
+        tpexChartSeries: [],
         ma10d: 40054.73,
         ma10dDir: '向上',
         ma10dDeduct: 37935.40,
@@ -2546,7 +2550,60 @@
 
       const hoverInfoEl = document.getElementById('tw-chart-hover-info');
       const bottomTurnoverEl = document.getElementById('tw-turnover-val');
-      const updateHoverDisplay = (item) => {
+      const tpexPriceEl = document.getElementById('tw-tpex-price');
+      const tpexChgEl = document.getElementById('tw-tpex-chg');
+
+      const tpexSeriesList = Array.isArray(tw.tpexChartSeries) ? tw.tpexChartSeries : [];
+      const tpexByDate = new Map(tpexSeriesList.map((pt, idx) => [pt.date, { pt, idx }]));
+
+      const renderTpexAtDate = (targetDate, isLatestDefault = false) => {
+        if (!tpexPriceEl) return;
+        let matchedEntry = targetDate ? tpexByDate.get(targetDate) : null;
+
+        // 若無精準日期匹配，則依走勢序列位置等比對應櫃買序列
+        if (!matchedEntry && tpexSeriesList.length > 0 && !isLatestDefault) {
+          const curIdx = data.findIndex(d => d.date === targetDate);
+          if (curIdx >= 0 && data.length > 1) {
+            const ratio = curIdx / (data.length - 1);
+            const mappedIdx = Math.min(tpexSeriesList.length - 1, Math.round(ratio * (tpexSeriesList.length - 1)));
+            matchedEntry = { pt: tpexSeriesList[mappedIdx], idx: mappedIdx };
+          }
+        }
+
+        if (matchedEntry && matchedEntry.pt) {
+          const curPt = matchedEntry.pt;
+          const prevPt = matchedEntry.idx > 0 ? tpexSeriesList[matchedEntry.idx - 1] : null;
+          const pts = typeof curPt.chg === 'number' && Number.isFinite(curPt.chg)
+            ? curPt.chg
+            : (prevPt && prevPt.close > 0 ? curPt.close - prevPt.close : 0);
+          const baseClose = prevPt && prevPt.close > 0 ? prevPt.close : (curPt.close - pts);
+          const pct = baseClose > 0 ? (pts / baseClose) * 100 : 0;
+          const sign = pts >= 0 ? '+' : '';
+
+          tpexPriceEl.textContent = Number(curPt.close).toFixed(2);
+          if (tpexChgEl) {
+            tpexChgEl.textContent = `(${sign}${pct.toFixed(2)}%)`;
+            tpexChgEl.className = pts >= 0 ? 'text-[#B83A2D] font-bold' : 'text-[#3B7A75] font-bold';
+          }
+          return;
+        }
+
+        // 退回最新櫃買基準值
+        tpexPriceEl.textContent = Number(tw.tpexClose || 258.40).toFixed(2);
+        if (tpexChgEl) {
+          const pts = Number(tw.tpexChgPts || 0);
+          const pct = Number(tw.tpexChgPct || 0);
+          if (pts !== 0 || pct !== 0) {
+            const sign = pts >= 0 ? '+' : '';
+            tpexChgEl.textContent = `(${sign}${pct.toFixed(2)}%)`;
+            tpexChgEl.className = pts >= 0 ? 'text-[#B83A2D] font-bold' : 'text-[#3B7A75] font-bold';
+          } else {
+            tpexChgEl.textContent = '';
+          }
+        }
+      };
+
+      const updateHoverDisplay = (item, isLatestDefault = false) => {
         if (!item) return;
         const sign = item.chg >= 0 ? '+' : '';
         const volVal = !isSpx
@@ -2571,8 +2628,9 @@
             bottomTurnoverEl.textContent = formattedVol;
           }
         }
+        renderTpexAtDate(item.date, isLatestDefault);
       };
-      updateHoverDisplay(lastItem);
+      updateHoverDisplay(lastItem, true);
 
       const svgEl = document.getElementById('taiex-chart-svg');
       const hoverLine = document.getElementById('taiex-hover-line');
@@ -2605,7 +2663,7 @@
         const hideHover = () => {
           hoverLine.classList.add('hidden');
           hoverDot.classList.add('hidden');
-          updateHoverDisplay(lastItem);
+          updateHoverDisplay(lastItem, true);
         };
 
         svgEl.onmousemove = (e) => handlePointerMove(e.clientX);
@@ -2649,6 +2707,16 @@
         }
         if (cachedPayload.spxSeries?.length > 15) {
           state.twWater.spxChartSeries = cachedPayload.spxSeries;
+        }
+        if (cachedPayload.tpexSeries?.length > 2) {
+          state.twWater.tpexChartSeries = cachedPayload.tpexSeries;
+          const lastTpex = cachedPayload.tpexSeries[cachedPayload.tpexSeries.length - 1];
+          const prevTpex = cachedPayload.tpexSeries[cachedPayload.tpexSeries.length - 2];
+          if (lastTpex) {
+            state.twWater.tpexClose = lastTpex.close;
+            state.twWater.tpexChgPts = lastTpex.chg;
+            state.twWater.tpexChgPct = prevTpex && prevTpex.close > 0 ? (lastTpex.chg / prevTpex.close) * 100 : 0;
+          }
         }
         renderTaiexChart();
         updateTwWaterDashboard();
@@ -3004,7 +3072,8 @@
           localStorage.setItem(CACHE_KEY, JSON.stringify({
             updatedAt: Date.now(),
             taiexSeries: officialTwse?.series || cachedPayload?.taiexSeries || [],
-            spxSeries: officialSpx?.series || cachedPayload?.spxSeries || []
+            spxSeries: officialSpx?.series || cachedPayload?.spxSeries || [],
+            tpexSeries: tpex?.series || cachedPayload?.tpexSeries || []
           }));
         } catch (_) {}
 
@@ -3193,6 +3262,12 @@
         }
 
         if (tpex) {
+          state.twWater.tpexClose = Number(tpex.last);
+          state.twWater.tpexChgPts = Number(tpex.chgPts || 0);
+          state.twWater.tpexChgPct = Number(tpex.chgPct || 0);
+          if (Array.isArray(tpex.series) && tpex.series.length > 0) {
+            state.twWater.tpexChartSeries = tpex.series;
+          }
           const tpexEl = document.getElementById('tw-tpex-price');
           const tpexChgEl = document.getElementById('tw-tpex-chg');
           if (tpexEl) tpexEl.textContent = tpex.last.toFixed(2);
