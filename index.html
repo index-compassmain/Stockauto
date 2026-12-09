@@ -1,0 +1,3618 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>航海羅盤 | INDEX COMPASS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #F6F5F0;
+      color: #1C1C1A;
+      -webkit-font-smoothing: antialiased;
+    }
+    .font-serif-title,
+    .font-serif {
+      font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    .font-mono-num {
+      font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type=number] {
+      -moz-appearance: textfield;
+    }
+    #compass-needle {
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-origin: 180px 175px;
+    }
+    #active-gauge-arc {
+      transition: stroke-dashoffset 0.65s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.4s ease;
+    }
+    .flywheel-node {
+      cursor: pointer;
+      transition: opacity 0.18s ease;
+    }
+    .flywheel-node:hover .node-shape {
+      stroke-width: 2.3px;
+    }
+    [data-dir="up"] {
+      color: #3B7A75;
+    }
+    [data-dir="down"] {
+      color: #B83A2D;
+    }
+    [data-dir="flat"] {
+      color: #6B6A65;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center py-6 px-4 sm:py-10">
+
+  <main class="w-full max-w-[960px] space-y-6">
+
+    <!-- ==================== 01. 盤勢總覽 · 台股冷熱水市場氛圍儀表板 ==================== -->
+    <section aria-label="台股冷熱水市場氛圍儀表板" class="bg-white rounded-[26px] p-5 sm:p-6 shadow-[0_8px_30px_rgba(28,28,26,0.04)] border border-[#E5E3DC] space-y-4">
+      
+      <!-- 頂部標題與盤後同步列 -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <span class="px-2 py-0.5 rounded-md bg-[#1C1C1A] text-white font-mono-num font-bold text-[11px]">01</span>
+          <h1 class="font-serif-title font-bold text-[19px] sm:text-[21px] tracking-tight text-[#1C1C1A]">盤勢總覽 · 台股冷熱水儀表板</h1>
+        </div>
+        <div class="flex items-center gap-2 text-[11px]">
+          <span id="tw-data-source-badge" class="px-2 py-0.5 rounded-md bg-[#3B7A75]/12 text-[#3B7A75] font-bold">TWSE 官方</span>
+          <span id="tw-afterhours-timestamp" class="font-mono-num text-[#6B6A65] hidden sm:inline">同步中...</span>
+          <button id="btn-refresh-tw-afterhours" type="button" class="px-3 py-1 rounded-full bg-[#F6F5F0] hover:bg-[#EAE8E1] border border-[#DCD9D0] font-bold text-[#1F3A3D] transition cursor-pointer">
+            更新資料
+          </button>
+        </div>
+      </div>
+
+      <!-- 中間雙欄：走勢面積折線圖 + MARKET TEMPERATURE 市場水溫面板 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        <!-- 左側 (7欄)：加權指數 / 標普 500 走勢面積折線圖 -->
+        <div class="lg:col-span-7 bg-[#F6F5F0] rounded-[22px] p-4 sm:p-5 border border-[#E5E3DC] flex flex-col justify-between space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <div class="inline-flex bg-white p-0.5 rounded-xl border border-[#DCD9D0] text-[12px] font-bold">
+                <button type="button" data-chart-index="TAIEX" class="chart-index-btn px-2.5 py-1 rounded-lg bg-[#1C1C1A] text-white transition cursor-pointer">加權指數</button>
+                <button type="button" data-chart-index="SPX" class="chart-index-btn px-2.5 py-1 rounded-lg text-[#6B6A65] hover:text-[#1C1C1A] transition cursor-pointer">標普 500</button>
+              </div>
+              <div class="flex items-baseline gap-2">
+                <span id="tw-taiex-price" class="font-mono-num text-[18px] font-extrabold text-[#1C1C1A]">38,976.81</span>
+                <span id="tw-taiex-chg" class="font-mono-num text-[11px] font-bold text-[#B83A2D]">+90.53 (+0.23%)</span>
+              </div>
+            </div>
+
+            <div class="inline-flex bg-white p-1 rounded-xl border border-[#DCD9D0] text-[11px] font-bold">
+              <button type="button" data-chart-range="1W" class="tw-range-btn px-2 py-0.5 rounded-lg text-[#6B6A65] hover:text-[#1C1C1A] transition cursor-pointer">1週</button>
+              <button type="button" data-chart-range="1M" class="tw-range-btn px-2 py-0.5 rounded-lg text-[#6B6A65] hover:text-[#1C1C1A] transition cursor-pointer">1月</button>
+              <button type="button" data-chart-range="3M" class="tw-range-btn px-2 py-0.5 rounded-lg text-[#6B6A65] hover:text-[#1C1C1A] transition cursor-pointer">3月</button>
+              <button type="button" data-chart-range="ALL" class="tw-range-btn px-2 py-0.5 rounded-lg bg-[#1F3A3D] text-white transition cursor-pointer">全部</button>
+            </div>
+          </div>
+
+          <div class="relative w-full">
+            <svg id="taiex-chart-svg" viewBox="0 0 520 205" class="w-full h-auto overflow-visible select-none cursor-crosshair touch-none">
+              <defs>
+                <linearGradient id="taiex-area-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#1F3A3D" stop-opacity="0.20" />
+                  <stop offset="100%" stop-color="#1F3A3D" stop-opacity="0.01" />
+                </linearGradient>
+              </defs>
+              <g id="taiex-chart-grid"></g>
+              <path id="taiex-chart-area" fill="url(#taiex-area-grad)" d="" />
+              <path id="taiex-chart-line" fill="none" stroke="#1F3A3D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="" />
+              <line id="taiex-hover-line" x1="0" y1="15" x2="0" y2="176" stroke="#6B6A65" stroke-width="1" stroke-dasharray="3 3" class="hidden" />
+              <circle id="taiex-end-dot" cx="0" cy="0" r="4" fill="#1F3A3D" stroke="#FFFFFF" stroke-width="1.5" />
+              <circle id="taiex-hover-dot" cx="0" cy="0" r="4.5" fill="#C86D3B" stroke="#FFFFFF" stroke-width="1.8" class="hidden" />
+              <g id="taiex-chart-xlabels"></g>
+            </svg>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[#E5E3DC] text-[11px] font-mono-num">
+            <span id="tw-chart-hover-info" class="text-[#1C1C1A] font-semibold">2026-12-08 | 38,976.81 點 | +90.53 點</span>
+            <div class="flex items-center gap-3 text-[#6B6A65]">
+              <span>量 <strong id="tw-turnover-val" class="text-[#1C1C1A]">6,299.0</strong> 億</span>
+              <span>20日回撤 <strong id="tw-drawdown-20d" class="text-[#1C1C1A]">-7.29%</strong></span>
+              <span class="hidden sm:inline">櫃買 <strong id="tw-tpex-price" class="text-[#1C1C1A]">258.40</strong> <span id="tw-tpex-chg"></span></span>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-[#6B6A65]">
+            <span id="spx-source-badge" class="font-mono-num font-semibold text-[#6B6A65]">S&P 500：連線同步中...</span>
+            <span>點擊或滑動圖表檢視每日收盤點數</span>
+          </div>
+        </div>
+
+        <!-- 右側 (5欄)：MARKET TEMPERATURE 市場水溫面板 -->
+        <div id="tw-market-temp-panel" class="lg:col-span-5 bg-[#e0f2fe]/55 rounded-[22px] p-4 sm:p-5 border border-[#0369a1]/25 flex flex-col justify-between space-y-3 transition-colors duration-300">
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-bold tracking-[0.14em] text-[#6B6A65] uppercase">MARKET TEMPERATURE</span>
+              <span id="tw-signal-count-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono-num font-bold bg-white/90 text-[#0369a1] border border-[#0369a1]/25">
+                冰水訊號 2 / 6 格
+              </span>
+            </div>
+
+            <div class="flex items-baseline justify-between gap-2">
+              <p id="tw-zone-headline" class="font-serif-title text-[28px] font-black text-[#0369a1] tracking-tight transition-colors">冷水區</p>
+              <span id="tw-zone-badge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#0369a1] text-white transition-colors">
+                💧 醞釀降溫期
+              </span>
+            </div>
+
+            <div class="grid grid-cols-5 gap-1.5 text-center text-[11px] font-bold select-none">
+              <div id="zone-seg-0" class="py-1.5 rounded-lg bg-[#dbeafe] text-[#1d4ed8] border border-[#1d4ed8]/25 transition-all">冰水</div>
+              <div id="zone-seg-1" class="py-1.5 rounded-lg bg-[#0369a1] text-white border border-[#0369a1] ring-2 ring-[#0369a1]/30 shadow-xs transition-all">冷水</div>
+              <div id="zone-seg-2" class="py-1.5 rounded-lg bg-[#dcfce7] text-[#15803d] border border-[#15803d]/25 transition-all">溫水</div>
+              <div id="zone-seg-3" class="py-1.5 rounded-lg bg-[#ffedd5] text-[#c2410c] border border-[#c2410c]/25 transition-all">熱水</div>
+              <div id="zone-seg-4" class="py-1.5 rounded-lg bg-[#fee2e2] text-[#b91c1c] border border-[#b91c1c]/25 transition-all">滾水</div>
+            </div>
+
+            <p id="tw-ma10m-bias-text" class="text-[12px] text-[#4A4945]">
+              相對 10 月均線 <strong class="font-mono-num text-[#1C1C1A]">-7.30%</strong>
+            </p>
+          </div>
+
+          <div class="bg-white rounded-2xl p-3 border border-[#E5E3DC] space-y-1.5 text-[12px]">
+            <div class="flex items-center justify-between border-b border-[#F0EFEA] pb-1">
+              <span class="text-[#6B6A65] font-semibold">10 日線</span>
+              <span id="tw-ma10d-val" class="font-mono-num font-bold text-[#1C1C1A]">40,143.66 · 向下</span>
+            </div>
+            <div class="flex items-center justify-between border-b border-[#F0EFEA] pb-1">
+              <span class="text-[#6B6A65] font-semibold">10 週線</span>
+              <span id="tw-ma10w-val" class="font-mono-num font-bold text-[#1C1C1A]">43,583.53 · 向下</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-[#6B6A65] font-semibold">10 月線</span>
+              <span id="tw-ma10m-val" class="font-mono-num font-bold text-[#1C1C1A]">42,044.27 · 向上</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== 可收合「44 族水溫飛輪雷達」極簡狀態列 ==================== -->
+      <div class="bg-[#F6F5F0] rounded-[20px] border border-[#DCD9D0] overflow-hidden transition-all">
+        <button id="btn-toggle-flywheel" type="button" aria-expanded="false" class="w-full px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-left hover:bg-[#EFECE4] transition cursor-pointer">
+          <div class="flex flex-wrap items-center gap-2 text-[12px]">
+            <span class="px-2 py-0.5 rounded-md bg-[#1F3A3D] text-white text-[11px] font-bold">44 族飛輪</span>
+            <span>大盤 <span id="fw-bar-outer-zone" class="px-1.5 py-0.5 rounded bg-[#e0f2fe] text-[#0369a1] font-bold">冷水區</span></span>
+            <span class="text-[#DCD9D0]">·</span>
+            <span>達標 <strong id="fw-bar-breakout" class="font-mono-num text-[#2B5B84]">0 / 44 族</strong></span>
+            <span class="text-[#DCD9D0]">·</span>
+            <span>無觀察類股 <strong id="fw-bar-nowatch" class="font-mono-num text-[#1C1C1A]">4 天</strong></span>
+          </div>
+
+          <span id="fw-toggle-label" class="px-2.5 py-0.5 rounded-full bg-white border border-[#DCD9D0] text-[11px] font-bold text-[#1F3A3D] shrink-0">
+            展開飛輪 ▾
+          </span>
+        </button>
+
+        <!-- 展開抽屜主體（預設 hidden） -->
+        <div id="flywheel-drawer-body" class="hidden border-t border-[#DCD9D0] bg-white p-4 sm:p-5 space-y-4">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+            <div class="lg:col-span-6 flex flex-col items-center">
+              <div class="w-full flex items-center justify-between text-[11px] text-[#6B6A65] mb-1">
+                <span>外圈大盤 × 內圈 44 族群</span>
+                <button id="btn-fw-reset-center" type="button" class="font-bold text-[#1F3A3D] hover:underline cursor-pointer">
+                  回到大盤總覽
+                </button>
+              </div>
+
+              <div class="relative w-full max-w-[360px] flex items-center justify-center">
+                <svg id="flywheel-svg" viewBox="0 0 460 460" class="w-full h-auto select-none overflow-visible">
+                  <g id="fw-outer-arcs"></g>
+                  <g id="fw-inner-arcs"></g>
+                  <circle cx="230" cy="230" r="176" fill="none" stroke="#E5E3DC" stroke-width="1.5" />
+                  <circle cx="230" cy="230" r="134" fill="none" stroke="#E5E3DC" stroke-width="0.8" stroke-dasharray="3 3" />
+                  <g id="fw-index-pointer"></g>
+                  <g id="fw-sector-nodes"></g>
+                  <circle cx="230" cy="230" r="88" fill="#FFFFFF" stroke="#E5E3DC" stroke-width="1.5" />
+                </svg>
+
+                <div class="absolute w-[154px] h-[154px] rounded-full flex flex-col items-center justify-center text-center px-3">
+                  <span id="hub-sub-tag" class="text-[10px] font-bold tracking-wider text-[#6B6A65] uppercase">外圈大盤指數</span>
+                  <h3 id="hub-title" class="text-[16px] font-black text-[#1C1C1A] leading-snug mt-0.5 line-clamp-1">加權指數</h3>
+                  <span id="hub-zone-pill" class="mt-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#3B7A75]/12 text-[#3B7A75]">
+                    💧 冷水區
+                  </span>
+                  <p id="hub-metrics" class="font-mono-num text-[11px] text-[#6B6A65] mt-1">
+                    10月乖離 -7.30%
+                  </p>
+                  <button id="hub-breakout-btn" type="button" class="mt-1.5 px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-[#F6F5F0] hover:bg-[#EAE8E1] text-[#6B6A65] border border-[#DCD9D0] transition cursor-pointer">
+                    左側靠等 · 醞釀中
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="lg:col-span-6 flex flex-col justify-between space-y-3 bg-[#F6F5F0] rounded-2xl p-4 border border-[#E5E3DC]">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-[12px] font-bold text-[#1C1C1A]">44 族群水溫篩選</span>
+                <span class="text-[11px] text-[#6B6A65]">點擊族群可於圓心切換突破狀態</span>
+              </div>
+
+              <div id="zone-tabs" class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                <button type="button" data-zone="ALL" class="zone-tab px-2.5 py-1 rounded-full bg-[#1C1C1A] text-white transition cursor-pointer">
+                  全部 <span id="cnt-ALL" class="font-mono-num opacity-80">(44)</span>
+                </button>
+                <button type="button" data-zone="ice" class="zone-tab px-2.5 py-1 rounded-full bg-[#dbeafe] text-[#1d4ed8] border border-[#1d4ed8]/25 transition cursor-pointer">
+                  ❄️ 冰水 <span id="cnt-ice" class="font-mono-num">(0)</span>
+                </button>
+                <button type="button" data-zone="cold" class="zone-tab px-2.5 py-1 rounded-full bg-[#e0f2fe] text-[#0369a1] border border-[#0369a1]/25 transition cursor-pointer">
+                  💧 冷水 <span id="cnt-cold" class="font-mono-num">(0)</span>
+                </button>
+                <button type="button" data-zone="warm" class="zone-tab px-2.5 py-1 rounded-full bg-[#dcfce7] text-[#15803d] border border-[#15803d]/25 transition cursor-pointer">
+                  ⚖️ 溫水 <span id="cnt-warm" class="font-mono-num">(0)</span>
+                </button>
+                <button type="button" data-zone="hot" class="zone-tab px-2.5 py-1 rounded-full bg-[#ffedd5] text-[#c2410c] border border-[#c2410c]/25 transition cursor-pointer">
+                  🌤️ 熱水 <span id="cnt-hot" class="font-mono-num">(0)</span>
+                </button>
+                <button type="button" data-zone="boil" class="zone-tab px-2.5 py-1 rounded-full bg-[#fee2e2] text-[#b91c1c] border border-[#b91c1c]/25 transition cursor-pointer">
+                  🔥 滾水 <span id="cnt-boil" class="font-mono-num">(0)</span>
+                </button>
+              </div>
+
+              <div id="sector-tag-cloud" class="max-h-[220px] overflow-y-auto pr-1 flex flex-wrap gap-1.5 content-start"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 六大冷熱水訊號檢核卡片（精簡緊湊版） -->
+      <div class="bg-[#F6F5F0] rounded-[22px] p-3.5 sm:p-4 space-y-3 border border-[#E5E3DC]">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-[12px] select-none">
+          <!-- ① 定位：加權三均線 -->
+          <div id="sig-card-1" class="bg-white rounded-2xl p-3 border border-[#E5E3DC] space-y-1.5 transition-all">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-[#1C1C1A] whitespace-nowrap">① 定位：加權三均線</span>
+              <span id="sig-badge-1" class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#F6F5F0] border border-[#DCD9D0] shrink-0">
+                <span id="sig-dot-1" class="w-2 h-2 rounded-full border-2 border-[#A8A69E] bg-transparent inline-block"></span>
+              </span>
+            </div>
+            <div class="bg-[#F6F5F0] rounded-xl px-2.5 py-1.5 font-bold text-[#1C1C1A] text-[11.5px]">
+              <span id="tw-ma-state-label">長均線下彎、破年線 (冷水)</span>
+            </div>
+          </div>
+
+          <!-- ② 位置：權值百大破長均 -->
+          <div id="sig-card-2" class="bg-white rounded-2xl p-3 border border-[#E5E3DC] space-y-1.5 transition-all">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-[#1C1C1A] whitespace-nowrap">② 位置：權值百大破長均</span>
+              <span id="sig-badge-2" class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#F6F5F0] border border-[#DCD9D0] shrink-0">
+                <span id="sig-dot-2" class="w-2 h-2 rounded-full border-2 border-[#A8A69E] bg-transparent inline-block"></span>
+              </span>
+            </div>
+            <div class="flex items-center justify-between bg-[#F6F5F0] rounded-xl px-2.5 py-1.5">
+              <div class="flex-1 h-1.5 bg-[#E5E3DC] rounded-full overflow-hidden mr-2.5">
+                <div id="tw-below-ma-bar" class="h-full bg-[#1F3A3D] rounded-full transition-all duration-300" style="width: 38%"></div>
+              </div>
+              <span id="tw-below-ma-display" class="font-mono-num font-bold text-[#1F3A3D] text-[13px]">38%</span>
+            </div>
+          </div>
+
+          <!-- ③ 壓力：融資維持率 -->
+          <div id="sig-card-3" class="bg-white rounded-2xl p-3 border border-[#E5E3DC] space-y-1.5 transition-all">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-[#1C1C1A] whitespace-nowrap">③ 壓力：融資維持率</span>
+              <span id="sig-badge-3" class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#F6F5F0] border border-[#DCD9D0] shrink-0">
+                <span id="sig-dot-3" class="w-2 h-2 rounded-full border-2 border-[#A8A69E] bg-transparent inline-block"></span>
+              </span>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5 bg-[#F6F5F0] rounded-xl px-2.5 py-1.5">
+              <div class="flex items-center justify-between pr-1.5 border-r border-[#DCD9D0]">
+                <span class="text-[11px] text-[#6B6A65]">0050均</span>
+                <span id="tw-margin-display" class="font-mono-num font-bold text-[#1F3A3D] text-[12.5px]">154.2%</span>
+              </div>
+              <div class="flex items-center justify-between pl-1">
+                <span class="text-[11px] text-[#6B6A65]">上櫃</span>
+                <span id="tw-otc-margin-display" class="font-mono-num font-bold text-[#1F3A3D] text-[12.5px]">151.0%</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- ④ 情緒：VIX 恐慌指數 -->
+          <div id="sig-card-4" class="bg-white rounded-2xl p-3 border border-[#E5E3DC] space-y-1.5 transition-all">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-[#1C1C1A] whitespace-nowrap">④ 情緒：VIX 恐慌指數</span>
+              <span id="sig-badge-4" class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#F6F5F0] border border-[#DCD9D0] shrink-0">
+                <span id="sig-dot-4" class="w-2 h-2 rounded-full border-2 border-[#A8A69E] bg-transparent inline-block"></span>
+              </span>
+            </div>
+            <div class="flex items-center justify-between bg-[#F6F5F0] rounded-xl px-2.5 py-1.5">
+              <div class="flex-1 h-1.5 bg-[#E5E3DC] rounded-full overflow-hidden mr-2.5">
+                <div id="tw-vix-bar" class="h-full bg-[#1F3A3D] rounded-full transition-all duration-300" style="width: 18%"></div>
+              </div>
+              <span id="tw-vix-display" class="font-mono-num font-bold text-[#1F3A3D] text-[13px]">21</span>
+            </div>
+          </div>
+
+          <!-- ⑤ 廣度：單月無觀察類股 -->
+          <div id="sig-card-5" class="bg-white rounded-2xl p-3 border border-[#E5E3DC] space-y-1.5 transition-all">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-[#1C1C1A] whitespace-nowrap">⑤ 廣度：單月無觀察類股</span>
+              <span id="sig-badge-5" class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#F6F5F0] border border-[#DCD9D0] shrink-0">
+                <span id="sig-dot-5" class="w-2 h-2 rounded-full border-2 border-[#A8A69E] bg-transparent inline-block"></span>
+              </span>
+            </div>
+            <div class="flex items-center justify-between bg-[#F6F5F0] rounded-xl px-2.5 py-1.5">
+              <div class="flex-1 h-1.5 bg-[#E5E3DC] rounded-full overflow-hidden mr-2.5">
+                <div id="tw-no-watch-bar" class="h-full bg-[#1F3A3D] rounded-full transition-all duration-300" style="width: 26%"></div>
+              </div>
+              <span id="tw-no-watch-display" class="font-mono-num font-bold text-[#1F3A3D] text-[13px]">4 天</span>
+            </div>
+          </div>
+
+          <!-- ⑥ 政策：國安基金護盤 -->
+          <div id="sig-card-6" class="bg-white rounded-2xl p-3 border border-[#E5E3DC] space-y-1.5 transition-all">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-[#1C1C1A] whitespace-nowrap">⑥ 政策：國安基金護盤</span>
+              <span id="sig-badge-6" class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#F6F5F0] border border-[#DCD9D0] shrink-0">
+                <span id="sig-dot-6" class="w-2 h-2 rounded-full border-2 border-[#A8A69E] bg-transparent inline-block"></span>
+              </span>
+            </div>
+            <button id="btn-tw-stabilization" type="button" class="w-full py-1.5 px-2.5 rounded-xl font-bold text-[11.5px] bg-[#F6F5F0] text-[#4A4945] hover:border-[#1F3A3D] transition text-left flex items-center justify-between cursor-pointer">
+              <span id="tw-gov-text">未啟動（觀察中）</span>
+              <span id="tw-gov-pill" class="px-1.5 py-0.5 rounded bg-[#E5E3DC] text-[#4A4945] text-[10px]">OFF</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 策略診斷摘要橫幅 -->
+        <div class="bg-white rounded-2xl px-3.5 py-2.5 border border-[#E5E3DC] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[12px]">
+          <p id="tw-advice-text" class="text-[#1C1C1A] leading-relaxed">
+            目前亮起 3 格冰水訊號，市場進入左側觀察與分批試單視窗。
+          </p>
+          <span id="tw-rhythm-badge" class="px-2.5 py-0.5 rounded-full bg-[#F6F5F0] text-[#1F3A3D] border border-[#DCD9D0] font-bold text-[11px] shrink-0 self-start sm:self-center">
+            節奏：左側醞釀分批期
+          </span>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ==================== 02. 個人槓桿與美股寬度（雙欄） ==================== -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+
+      <!-- 左側：航海羅盤 -->
+      <section class="lg:col-span-6 bg-white rounded-[26px] p-5 sm:p-6 shadow-[0_8px_30px_rgba(28,28,26,0.04)] border border-[#E5E3DC] relative flex flex-col justify-between">
+        <div class="flex items-center justify-between mb-2">
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded-md bg-[#1C1C1A] text-white font-mono-num font-bold text-[11px]">02</span>
+            <span class="font-serif-title font-bold text-[17px] text-[#1C1C1A]">航海羅盤</span>
+            <span class="text-[#DCD9D0]">|</span>
+            <span class="text-[11px] font-mono-num font-semibold tracking-[0.16em] text-[#6B6A65] uppercase">INDEX COMPASS</span>
+          </div>
+
+          <div class="flex items-center gap-1">
+            <button id="btn-share" type="button" title="複製目前羅盤狀態" class="p-2 rounded-xl text-[#6B6A65] hover:text-[#1C1C1A] hover:bg-[#F6F5F0] transition cursor-pointer">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/>
+              </svg>
+            </button>
+            <button id="btn-info" type="button" title="查看槓桿區間說明" class="p-2 rounded-xl text-[#6B6A65] hover:text-[#1C1C1A] hover:bg-[#F6F5F0] transition cursor-pointer">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-col items-center justify-center my-1">
+          <svg viewBox="0 0 360 198" class="w-full max-w-[330px] overflow-visible select-none">
+            <defs>
+              <linearGradient id="needle-glass-grad" x1="0%" y1="50%" x2="100%" y2="50%">
+                <stop id="needle-stop-tip" offset="0%" stop-color="#3B7A75" stop-opacity="0.95" />
+                <stop id="needle-stop-mid" offset="55%" stop-color="#1F3A3D" stop-opacity="0.75" />
+                <stop id="needle-stop-base" offset="100%" stop-color="#1C1C1A" stop-opacity="0.35" />
+              </linearGradient>
+            </defs>
+
+            <g id="gauge-bg-segments" fill="none" stroke-width="18" stroke-linecap="butt"></g>
+            <path id="active-gauge-arc" fill="none" stroke="#1F3A3D" stroke-width="18" stroke-linecap="round" d="" />
+            <g id="gauge-ticks"></g>
+
+            <g id="compass-needle">
+              <polygon points="58,175 180,170 180,180" fill="url(#needle-glass-grad)" stroke="rgba(255,255,255,0.75)" stroke-width="0.9" />
+              <line x1="64" y1="174.2" x2="176" y2="172.2" stroke="rgba(255,255,255,0.8)" stroke-width="1.1" stroke-linecap="round" />
+            </g>
+
+            <circle cx="180" cy="175" r="14" fill="#FFFFFF" stroke="#DCD9D0" stroke-width="1.5" />
+            <circle id="needle-hub-ring" cx="180" cy="175" r="10.5" fill="#FFFFFF" stroke="#1F3A3D" stroke-width="2.6" />
+            <circle id="needle-center-dot" cx="180" cy="175" r="3.6" fill="#1F3A3D" />
+          </svg>
+
+          <div class="text-center -mt-2 space-y-1">
+            <p class="text-[12px] font-semibold tracking-wider text-[#6B6A65]">有效槓桿倍率</p>
+            <div class="flex items-baseline justify-center gap-1">
+              <span id="leverage-display" class="font-mono-num text-[52px] sm:text-[56px] font-bold leading-none tracking-tight text-[#1F3A3D]">0.23</span>
+              <span id="leverage-unit" class="text-[22px] font-bold text-[#1F3A3D]">x</span>
+            </div>
+          </div>
+
+          <div class="mt-4 inline-flex items-center gap-3 bg-[#F6F5F0] px-4 py-2 rounded-full border border-[#E5E3DC] text-[12px]">
+            <span id="status-badge" class="px-3 py-0.5 rounded-full text-white font-bold bg-[#1F3A3D] transition-colors">
+              防守現金
+            </span>
+            <div class="flex items-baseline gap-1">
+              <span class="text-[#6B6A65]">曝險</span>
+              <span id="compass-exp-mini" class="font-mono-num font-bold text-[#1C1C1A]">$27,409</span>
+            </div>
+            <span class="text-[#DCD9D0]">|</span>
+            <div class="flex items-baseline gap-1">
+              <span class="text-[#6B6A65]">現金</span>
+              <span id="cash-ratio-display" class="font-mono-num font-bold text-[#1F3A3D]">77%</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 右側：SPY 快線與慢線判斷指標 -->
+      <section aria-label="SPY 快線與慢線判斷指標" class="lg:col-span-6 bg-white rounded-[26px] p-6 shadow-[0_8px_30px_rgba(28,28,26,0.04)] border border-[#E5E3DC] flex flex-col justify-between space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-[#3B7A75]"></span>
+            <h2 class="font-serif-title font-bold text-[16px] text-[#1C1C1A]">SPY 快線與慢線判斷指標</h2>
+          </div>
+          <span id="fast-slow-meta" class="px-2.5 py-1 rounded-full bg-[#F6F5F0] text-[#1F3A3D] border border-[#DCD9D0] font-mono-num font-bold text-[11px]">
+            12/08 收盤 · SPY $723.85
+          </span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div class="bg-[#F6F5F0] rounded-2xl p-4 border border-[#E5E3DC] space-y-1">
+            <div class="flex items-center justify-between gap-1.5 text-[11px] text-[#6B6A65] font-semibold">
+              <span class="whitespace-nowrap">快線 · MMTW (20D)</span>
+              <span class="text-[#3B7A75] whitespace-nowrap shrink-0">短線動能</span>
+            </div>
+            <div class="flex items-baseline gap-1.5 flex-wrap">
+              <p id="mmtw-20d-val" class="font-mono-num text-[28px] font-bold text-[#1C1C1A] leading-tight">42.2%</p>
+              <span id="mmtw-20d-delta" data-dir="flat" class="font-mono-num text-[13px] font-bold"></span>
+            </div>
+            <p id="mmtw-20d-slope" data-dir="flat" class="text-[11px] font-semibold">— 無前日基準</p>
+          </div>
+
+          <div class="bg-[#F6F5F0] rounded-2xl p-4 border border-[#E5E3DC] space-y-1">
+            <div class="flex items-center justify-between gap-1.5 text-[11px] text-[#6B6A65] font-semibold">
+              <span class="whitespace-nowrap">慢線 · S5FI (50D)</span>
+              <span class="text-[#6B6A65] whitespace-nowrap shrink-0">波段結構</span>
+            </div>
+            <div class="flex items-baseline gap-1.5 flex-wrap">
+              <p id="s5fi-50d-val" class="font-mono-num text-[28px] font-bold text-[#1C1C1A] leading-tight">58.3%</p>
+              <span id="s5fi-50d-delta" data-dir="flat" class="font-mono-num text-[13px] font-bold"></span>
+            </div>
+            <div class="flex items-center justify-between gap-1.5 text-[11px] text-[#6B6A65]">
+              <span id="s5fi-50d-slope" data-dir="flat" class="font-semibold">— 無前日基準</span>
+              <span>快慢差 <strong id="fast-slow-diff" class="font-mono-num font-bold text-[#B83A2D]">-16.1%</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-[#F6F5F0] rounded-2xl p-4 border border-[#E5E3DC] space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span id="fs-signal-badge" class="px-3 py-1 rounded-full text-[12px] font-bold bg-[#C86D3B]/15 text-[#C86D3B] whitespace-nowrap">
+                震盪分化
+              </span>
+              <span id="fs-regime-title" class="font-bold text-[13px] text-[#1C1C1A]">震盪分化（中性巡航）</span>
+            </div>
+            <span id="fs-max-lev-pill" class="px-2.5 py-0.5 rounded-full bg-white text-[#1F3A3D] font-mono-num font-bold text-[11px] border border-[#DCD9D0] shrink-0">
+              建議 ≤ 1.2x
+            </span>
+          </div>
+          <p id="fs-regime-advice" class="text-[12px] text-[#4A4945] leading-relaxed">
+            快慢線呈現交叉或背離整理，建議維持穩健巡航部位，避免過度追價。
+          </p>
+        </div>
+
+        <div class="pt-1 border-t border-[#E5E3DC] flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <span id="fs-breadth-note" class="font-mono-num text-[#6B6A65]">
+            SPX 7,232.81 · RSP 196.48 · MMTW 42.2% · S5FI 58.3%
+          </span>
+          <span id="fs-cross-status" class="font-bold text-[#3B7A75] bg-[#3B7A75]/10 px-2 py-0.5 rounded-md">
+            ✓ 0.23x 符合建議上限 (≤ 1.2x)
+          </span>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- ==================== 03. 帳戶資金與持股明細（雙欄） ==================== -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- 左側：主帳號 -->
+      <section class="lg:col-span-5 bg-white rounded-[26px] p-5 sm:p-6 shadow-[0_8px_30px_rgba(28,28,26,0.04)] border border-[#E5E3DC] space-y-4">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2 text-[16px] font-bold text-[#1C1C1A]">
+            <span class="px-2 py-0.5 rounded-md bg-[#1C1C1A] text-white font-mono-num font-bold text-[11px]">03</span>
+            <span class="font-serif-title">主帳號</span>
+          </div>
+
+          <div class="flex items-center gap-1.5 text-[13px] font-medium text-[#6B6A65]">
+            <button id="btn-reset-demo" type="button" title="重設為預設範例數值" class="p-1.5 rounded-xl hover:bg-[#F6F5F0] hover:text-[#1C1C1A] transition cursor-pointer">
+              <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-[#F6F5F0] rounded-[22px] p-5 space-y-4 border border-[#E5E3DC]">
+          <div class="space-y-2">
+            <label for="input-exposure" class="block text-[12px] font-semibold text-[#6B6A65]">總曝險金額 (USD)</label>
+            <div class="flex items-center gap-2 bg-white rounded-2xl px-4 py-3 border border-[#DCD9D0] focus-within:border-[#1F3A3D] transition">
+              <span class="font-mono-num font-bold text-[18px] text-[#6B6A65]">$</span>
+              <input id="input-exposure" type="text" inputmode="decimal" value="27,409" class="font-mono-num font-bold text-[22px] text-[#1C1C1A] w-full bg-transparent focus:outline-none" />
+              <span id="exposure-masked" class="hidden font-mono-num font-bold text-[22px] text-[#1C1C1A] w-full">••••••</span>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <label for="input-total-equity" class="text-[12px] font-semibold text-[#6B6A65]">帳戶總值 / 淨資產 (USD)</label>
+              <button id="btn-toggle-privacy" type="button" title="隱藏/顯示金額" class="text-[#6B6A65] hover:text-[#1C1C1A] transition p-1 rounded-lg hover:bg-white cursor-pointer">
+                <svg id="icon-eye-off" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                <svg id="icon-eye-on" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+              </button>
+            </div>
+            <div class="flex items-center gap-2 bg-white rounded-2xl px-4 py-3 border border-[#DCD9D0] focus-within:border-[#1F3A3D] transition">
+              <span class="font-mono-num font-bold text-[18px] text-[#6B6A65]">$</span>
+              <input id="input-total-equity" type="text" inputmode="decimal" value="116,710" class="font-mono-num font-bold text-[22px] text-[#1C1C1A] w-full bg-transparent focus:outline-none" />
+              <span id="equity-masked" class="hidden font-mono-num font-bold text-[22px] text-[#1C1C1A] w-full">••••••</span>
+            </div>
+            <div class="flex flex-wrap gap-1.5 pt-0.5 text-[11px] font-mono-num font-bold">
+              <button type="button" data-quick-equity="50000" class="quick-equity-btn px-2.5 py-1 rounded-lg bg-white hover:bg-[#EAE8E1] border border-[#DCD9D0] text-[#4A4945] cursor-pointer">$50k</button>
+              <button type="button" data-quick-equity="100000" class="quick-equity-btn px-2.5 py-1 rounded-lg bg-white hover:bg-[#EAE8E1] border border-[#DCD9D0] text-[#4A4945] cursor-pointer">$100k</button>
+              <button type="button" data-quick-equity="250000" class="quick-equity-btn px-2.5 py-1 rounded-lg bg-white hover:bg-[#EAE8E1] border border-[#DCD9D0] text-[#4A4945] cursor-pointer">$250k</button>
+              <button type="button" data-quick-equity="500000" class="quick-equity-btn px-2.5 py-1 rounded-lg bg-white hover:bg-[#EAE8E1] border border-[#DCD9D0] text-[#4A4945] cursor-pointer">$500k</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 pt-1">
+            <div class="bg-white rounded-2xl p-3 border border-[#E5E3DC]">
+              <span class="block text-[11px] text-[#6B6A65] font-semibold">大盤 ±1% 波動影響</span>
+              <span id="sp-sensitivity-display" class="font-mono-num text-[15px] font-bold text-[#1C1C1A] mt-0.5 block">± $274</span>
+            </div>
+            <div class="bg-white rounded-2xl p-3 border border-[#E5E3DC]">
+              <span class="block text-[11px] text-[#6B6A65] font-semibold">剩餘防守現金</span>
+              <span id="remaining-cash-display" class="font-mono-num text-[15px] font-bold text-[#1F3A3D] mt-0.5 block">$89,301</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 右側：持股部位明細 -->
+      <section class="lg:col-span-7 bg-white rounded-[26px] p-5 sm:p-6 shadow-[0_8px_30px_rgba(28,28,26,0.04)] border border-[#E5E3DC] space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <h2 class="font-serif-title font-bold text-[16px] text-[#1C1C1A]">持股部位明細</h2>
+            <span id="market-session-badge" class="px-2 py-0.5 text-[11px] font-semibold bg-[#C86D3B]/15 text-[#C86D3B] rounded-md whitespace-nowrap">盤後參考價</span>
+            <span id="quote-last-updated" class="text-[11px] font-mono-num text-[#6B6A65] hidden sm:inline"></span>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <button id="btn-toggle-live" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#F6F5F0] hover:bg-[#EAE8E1] border border-[#DCD9D0] text-[11px] font-bold text-[#1C1C1A] transition cursor-pointer">
+              <span id="live-dot" class="w-2 h-2 rounded-full bg-[#3B7A75] animate-pulse"></span>
+              <span id="live-status-text">夜盤同步</span>
+            </button>
+            <button id="btn-refresh-quotes" type="button" title="立即更新報價" class="p-1.5 rounded-xl bg-[#F6F5F0] hover:bg-[#EAE8E1] border border-[#DCD9D0] text-[#4A4945] transition cursor-pointer">
+              <svg id="icon-refresh-quotes" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+            </button>
+            <button id="btn-open-add-modal" type="button" class="px-3 py-1.5 rounded-xl bg-[#1C1C1A] hover:bg-[#333330] text-white text-[12px] font-bold transition cursor-pointer">
+              + 新增部位
+            </button>
+            <button id="btn-collapse-positions" type="button" title="收合/展開明細" class="p-1.5 rounded-xl hover:bg-[#F6F5F0] text-[#6B6A65] transition cursor-pointer">
+              <svg id="chevron-positions" class="w-4 h-4 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div id="positions-wrapper" class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-[#F0EFEA] text-[11px]">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-[#6B6A65] font-semibold">快捷加入：</span>
+              <button type="button" data-preset="SPY|標普 500|1|723.85" class="preset-add-btn px-2 py-0.5 rounded-lg bg-[#F6F5F0] hover:bg-[#EAE8E1] border border-[#DCD9D0] font-bold text-[#1C1C1A] cursor-pointer">+ SPY (1x)</button>
+              <button type="button" data-preset="SSO|標普 500|2|114.80" class="preset-add-btn px-2 py-0.5 rounded-lg bg-[#F6F5F0] hover:bg-[#EAE8E1] border border-[#DCD9D0] font-bold text-[#1C1C1A] cursor-pointer">+ SSO (2x)</button>
+              <button type="button" data-preset="QLD|那斯達克|2|112.50" class="preset-add-btn px-2 py-0.5 rounded-lg bg-[#F6F5F0] hover:bg-[#EAE8E1] border border-[#DCD9D0] font-bold text-[#1C1C1A] cursor-pointer">+ QLD (2x)</button>
+              <button type="button" data-preset="0050|台股核心|1|235.50" class="preset-add-btn px-2 py-0.5 rounded-lg bg-[#F6F5F0] hover:bg-[#EAE8E1] border border-[#DCD9D0] font-bold text-[#1C1C1A] cursor-pointer">+ 0050 (1x)</button>
+            </div>
+            <button id="btn-clear-all-positions" type="button" class="text-[#B83A2D] hover:underline font-semibold cursor-pointer">清空部位</button>
+          </div>
+
+          <div id="positions-groups-container" class="space-y-3"></div>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- 頁尾免責聲明 -->
+    <footer class="text-center text-[11px] text-[#6B6A65] pt-1 pb-2">
+      本工具僅供個人資產配置與市場統計數據視覺化參考，不構成任何投資買賣建議或收益保證。
+    </footer>
+
+  </main>
+
+  <!-- 新增部位彈窗 -->
+  <div id="add-position-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-[26px] max-w-[420px] w-full p-6 shadow-2xl border border-[#E5E3DC] space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-serif-title font-bold text-[18px] text-[#1C1C1A]">新增投資部位</h3>
+        <button id="btn-close-add-modal" type="button" class="p-1.5 rounded-xl hover:bg-[#F6F5F0] text-[#6B6A65] cursor-pointer">✕</button>
+      </div>
+      <form id="form-add-position" class="space-y-3.5 text-[13px]">
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-bold text-[#6B6A65] mb-1">標的代號</label>
+            <input id="new-pos-symbol" type="text" placeholder="如 SPY / 0050" required class="w-full px-3 py-2 rounded-xl bg-[#F6F5F0] border border-[#DCD9D0] font-mono-num font-bold uppercase focus:outline-none focus:border-[#1F3A3D]" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-[#6B6A65] mb-1">配置群組</label>
+            <select id="new-pos-group" class="w-full px-3 py-2 rounded-xl bg-[#F6F5F0] border border-[#DCD9D0] font-bold focus:outline-none focus:border-[#1F3A3D]">
+              <option value="標普 500">標普 500</option>
+              <option value="那斯達克">那斯達克</option>
+              <option value="台股核心">台股核心</option>
+              <option value="其他配置">其他配置</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-[#6B6A65] mb-1">標的槓桿倍數</label>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" data-lev="1" class="lev-option py-2 rounded-xl font-bold border border-[#1F3A3D] bg-[#1F3A3D] text-white cursor-pointer">1x 原型</button>
+            <button type="button" data-lev="2" class="lev-option py-2 rounded-xl font-bold border border-[#DCD9D0] bg-white text-[#4A4945] cursor-pointer">2x 兩倍</button>
+            <button type="button" data-lev="3" class="lev-option py-2 rounded-xl font-bold border border-[#DCD9D0] bg-white text-[#4A4945] cursor-pointer">3x 三倍</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-1 p-1 bg-[#F6F5F0] rounded-xl border border-[#DCD9D0] text-[12px]">
+          <button id="modal-mode-shares" type="button" class="py-1.5 rounded-lg font-semibold bg-white text-[#1C1C1A] shadow-2xs cursor-pointer">按股數計算</button>
+          <button id="modal-mode-amount" type="button" class="py-1.5 rounded-lg font-semibold text-[#6B6A65] cursor-pointer">直接輸入市值</button>
+        </div>
+
+        <div id="modal-fields-shares" class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-bold text-[#6B6A65] mb-1">持有股數</label>
+            <input id="new-pos-shares" type="number" step="any" min="0" value="10" class="w-full px-3 py-2 rounded-xl bg-[#F6F5F0] border border-[#DCD9D0] font-mono-num font-bold" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-[#6B6A65] mb-1">現價 ($)</label>
+            <input id="new-pos-price" type="number" step="any" min="0" value="720" class="w-full px-3 py-2 rounded-xl bg-[#F6F5F0] border border-[#DCD9D0] font-mono-num font-bold" />
+          </div>
+        </div>
+
+        <div id="modal-fields-amount" class="hidden">
+          <label class="block text-[11px] font-bold text-[#6B6A65] mb-1">持有市值 ($)</label>
+          <input id="new-pos-amount" type="number" step="any" min="0" value="10000" class="w-full px-3 py-2 rounded-xl bg-[#F6F5F0] border border-[#DCD9D0] font-mono-num font-bold" />
+        </div>
+
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-[#1F3A3D] hover:bg-[#162B2D] text-white font-bold transition cursor-pointer">
+          確認加入部位
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 槓桿區間說明彈窗 -->
+  <div id="info-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-[26px] max-w-[400px] w-full p-6 shadow-2xl border border-[#E5E3DC] space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-serif-title font-bold text-[18px] text-[#1C1C1A]">航海羅盤 · 槓桿區間指南</h3>
+        <button id="btn-close-modal" type="button" class="p-1.5 rounded-xl hover:bg-[#F6F5F0] text-[#6B6A65] cursor-pointer">✕</button>
+      </div>
+      <div class="space-y-2.5 text-[12.5px]">
+        <div class="p-3 rounded-xl bg-[#E3ECF3]/60 border border-[#2B5B84]/20">
+          <strong class="text-[#2B5B84]">0.00x – 0.49x｜防守現金</strong>
+          <p class="text-[#4A4945] mt-0.5">高現金水位，適合冷／冰水左側試單與黑天鵝防禦。</p>
+        </div>
+        <div class="p-3 rounded-xl bg-[#E2ECEB]/60 border border-[#3B7A75]/20">
+          <strong class="text-[#3B7A75]">0.50x – 1.19x｜穩健巡航</strong>
+          <p class="text-[#4A4945] mt-0.5">常態核心配置區間，兼顧參與市場報酬與下檔波動控制。</p>
+        </div>
+        <div class="p-3 rounded-xl bg-[#F5E8E0]/60 border border-[#C86D3B]/20">
+          <strong class="text-[#C86D3B]">1.20x – 1.99x｜積極順勢</strong>
+          <p class="text-[#4A4945] mt-0.5">多頭共振順風期適度放大曝險，需嚴設停利移動底線。</p>
+        </div>
+        <div class="p-3 rounded-xl bg-[#F3DFDD]/60 border border-[#B83A2D]/20">
+          <strong class="text-[#B83A2D]">2.00x – 3.00x｜高槓桿警戒</strong>
+          <p class="text-[#4A4945] mt-0.5">單日回檔對淨值衝擊劇烈，滾水區應優先降槓桿。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 提示 Toast -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-[#1C1C1A] text-white text-[12px] font-bold shadow-lg opacity-0 pointer-events-none transition-opacity duration-200"></div>
+
+  <script>
+    const USER_STORAGE_KEY = 'index_compass_user_portfolio_v1';
+
+    const FLYWHEEL_ZONES = {
+      ice:  { key: 'ice',  label: '冰水區', short: '冰水', icon: '❄️', color: '#1d4ed8', bgHex: '#dbeafe', tint: 'rgba(29, 78, 216, 0.12)', start: 180, end: 252 },
+      cold: { key: 'cold', label: '冷水區', short: '冷水', icon: '💧', color: '#0369a1', bgHex: '#e0f2fe', tint: 'rgba(3, 105, 161, 0.12)', start: 252, end: 324 },
+      warm: { key: 'warm', label: '溫水區', short: '溫水', icon: '⚖️', color: '#15803d', bgHex: '#dcfce7', tint: 'rgba(21, 128, 61, 0.12)', start: 324, end: 396 },
+      hot:  { key: 'hot',  label: '熱水區', short: '熱水', icon: '🌤️', color: '#c2410c', bgHex: '#ffedd5', tint: 'rgba(194, 65, 12, 0.12)', start: 36,  end: 108 },
+      boil: { key: 'boil', label: '滾水區', short: '滾水', icon: '🔥', color: '#b91c1c', bgHex: '#fee2e2', tint: 'rgba(185, 28, 28, 0.12)', start: 108, end: 180 }
+    };
+
+    const INITIAL_44_SECTORS = [
+      { id: 'c01', name: '晶圓代工／先進製程', cat: '核心細分', zone: 'warm', bias10m: 1.8,  vol: 0.88, isBreakout: false },
+      { id: 'c02', name: 'IC 設計',           cat: '核心細分', zone: 'cold', bias10m: -5.4, vol: 0.72, isBreakout: false },
+      { id: 'c03', name: 'AI 伺服器／散熱',   cat: '核心細分', zone: 'warm', bias10m: 2.1,  vol: 0.95, isBreakout: false },
+      { id: 'c04', name: 'CCL 銅箔基板',      cat: '核心細分', zone: 'hot',  bias10m: 5.2,  vol: 1.12, isBreakout: false },
+      { id: 'c05', name: 'PCB',              cat: '核心細分', zone: 'cold', bias10m: -4.8, vol: 0.79, isBreakout: false },
+      { id: 'c06', name: '記憶體',            cat: '核心細分', zone: 'ice',  bias10m: -14.6,vol: 1.18, isBreakout: false },
+      { id: 'c07', name: '被動元件',          cat: '核心細分', zone: 'cold', bias10m: -6.2, vol: 0.65, isBreakout: false },
+      { id: 'c08', name: '光通訊 CPO',        cat: '核心細分', zone: 'hot',  bias10m: 6.4,  vol: 1.08, isBreakout: false },
+      { id: 'c09', name: '矽晶圓',            cat: '核心細分', zone: 'ice',  bias10m: -13.2,vol: 0.84, isBreakout: false },
+      { id: 'c10', name: '半導體設備與耗材',   cat: '核心細分', zone: 'warm', bias10m: 0.9,  vol: 0.77, isBreakout: false },
+      { id: 'c11', name: '重電／儲能',        cat: '核心細分', zone: 'cold', bias10m: -7.9, vol: 0.69, isBreakout: false },
+      { id: 'c12', name: '塑化／裂解利差',     cat: '核心細分', zone: 'ice',  bias10m: -18.5,vol: 0.92, isBreakout: false },
+      { id: 'c13', name: '紡織／成衣',        cat: '核心細分', zone: 'warm', bias10m: 1.2,  vol: 0.74, isBreakout: false },
+      { id: 'c14', name: '航空／貨櫃',        cat: '核心細分', zone: 'warm', bias10m: 2.6,  vol: 0.91, isBreakout: false },
+      { id: 'c15', name: '金融金控／高殖利率', cat: '核心細分', zone: 'warm', bias10m: 2.9,  vol: 0.85, isBreakout: false },
+      { id: 't01', name: '半導體類',     cat: '上市類股', zone: 'warm', bias10m: 1.5,  vol: 0.86, isBreakout: false },
+      { id: 't02', name: '電腦及週邊',   cat: '上市類股', zone: 'cold', bias10m: -3.8, vol: 0.78, isBreakout: false },
+      { id: 't03', name: '光電類',       cat: '上市類股', zone: 'ice',  bias10m: -11.4,vol: 0.81, isBreakout: false },
+      { id: 't04', name: '通信網路',     cat: '上市類股', zone: 'warm', bias10m: 2.2,  vol: 0.93, isBreakout: false },
+      { id: 't05', name: '電子零組件',   cat: '上市類股', zone: 'cold', bias10m: -3.4, vol: 0.82, isBreakout: false },
+      { id: 't06', name: '電子通路',     cat: '上市類股', zone: 'warm', bias10m: 0.6,  vol: 0.71, isBreakout: false },
+      { id: 't07', name: '資訊服務',     cat: '上市類股', zone: 'warm', bias10m: 1.9,  vol: 0.89, isBreakout: false },
+      { id: 't08', name: '其他電子',     cat: '上市類股', zone: 'cold', bias10m: -4.6, vol: 0.76, isBreakout: false },
+      { id: 't09', name: '金融保險',     cat: '上市類股', zone: 'warm', bias10m: 2.7,  vol: 0.84, isBreakout: false },
+      { id: 't10', name: '航運類',       cat: '上市類股', zone: 'warm', bias10m: 2.4,  vol: 0.90, isBreakout: false },
+      { id: 't11', name: '水泥類',       cat: '上市類股', zone: 'ice',  bias10m: -12.1,vol: 0.68, isBreakout: false },
+      { id: 't12', name: '食品類',       cat: '上市類股', zone: 'warm', bias10m: 1.4,  vol: 0.73, isBreakout: false },
+      { id: 't13', name: '塑膠類',       cat: '上市類股', zone: 'ice',  bias10m: -17.9,vol: 0.91, isBreakout: false },
+      { id: 't14', name: '紡織纖維',     cat: '上市類股', zone: 'cold', bias10m: -3.9, vol: 0.67, isBreakout: false },
+      { id: 't15', name: '電機機械',     cat: '上市類股', zone: 'cold', bias10m: -7.1, vol: 0.70, isBreakout: false },
+      { id: 't16', name: '電器電纜',     cat: '上市類股', zone: 'cold', bias10m: -6.5, vol: 0.64, isBreakout: false },
+      { id: 't17', name: '化學工業',     cat: '上市類股', zone: 'cold', bias10m: -5.1, vol: 0.72, isBreakout: false },
+      { id: 't18', name: '生技醫療',     cat: '上市類股', zone: 'cold', bias10m: -6.8, vol: 0.75, isBreakout: false },
+      { id: 't19', name: '玻璃陶瓷',     cat: '上市類股', zone: 'ice',  bias10m: -13.8,vol: 0.62, isBreakout: false },
+      { id: 't20', name: '造紙類',       cat: '上市類股', zone: 'ice',  bias10m: -11.6,vol: 0.59, isBreakout: false },
+      { id: 't21', name: '鋼鐵類',       cat: '上市類股', zone: 'ice',  bias10m: -12.9,vol: 0.66, isBreakout: false },
+      { id: 't22', name: '橡膠類',       cat: '上市類股', zone: 'warm', bias10m: 0.8,  vol: 0.70, isBreakout: false },
+      { id: 't23', name: '汽車類',       cat: '上市類股', zone: 'cold', bias10m: -5.9, vol: 0.63, isBreakout: false },
+      { id: 't24', name: '建材營造',     cat: '上市類股', zone: 'cold', bias10m: -6.4, vol: 0.69, isBreakout: false },
+      { id: 't25', name: '觀光餐旅',     cat: '上市類股', zone: 'cold', bias10m: -4.7, vol: 0.64, isBreakout: false },
+      { id: 't26', name: '貿易百貨',     cat: '上市類股', zone: 'warm', bias10m: 0.4,  vol: 0.68, isBreakout: false },
+      { id: 't27', name: '油電燃氣',     cat: '上市類股', zone: 'ice',  bias10m: -15.4,vol: 0.74, isBreakout: false },
+      { id: 't28', name: '綠能環保',     cat: '上市類股', zone: 'cold', bias10m: -8.3, vol: 0.71, isBreakout: false },
+      { id: 't29', name: '數位雲端／居家', cat: '上市類股', zone: 'cold', bias10m: -4.1, vol: 0.66, isBreakout: false }
+    ];
+
+    const DEFAULT_STATE = {
+      totalEquity: 116710,
+      isPrivacyMasked: false,
+      isPositionsCollapsed: false,
+      isLiveSync: true,
+      positions: [
+        { id: 'pos-spy-1', group: '標普 500', symbol: 'SPY', leverage: 1, inputMode: 'shares', shares: 25, price: 723.85, manualAmount: 18096.25 },
+        { id: 'pos-qld-1', group: '那斯達克', symbol: 'QLD', leverage: 2, inputMode: 'shares', shares: 41.39, price: 112.50, manualAmount: 4656.88 }
+      ],
+      fastSlow: {
+        asOfDate: '12/08',
+        spyPrice: 723.85,
+        spxClose: 7232.81,
+        rspClose: 196.48,
+        mm20: 42.2,
+        prevMm20: null,
+        s5fi50: 58.28,
+        prevS5fi50: null,
+        sourceLabel: 'TradingView 廣度基準'
+      },
+      flywheel: {
+        isExpanded: false,
+        activeZoneFilter: 'ALL',
+        selectedSectorId: null,
+        baseNoWatchDays21d: 3,
+        sectors: JSON.parse(JSON.stringify(INITIAL_44_SECTORS))
+      },
+      twWater: {
+        chartIndex: 'TAIEX',
+        chartRange: 'ALL',
+        taiexClose: 38976.81,
+        taiexChgPts: 90.53,
+        taiexChgPct: 0.23,
+        turnoverBillion: 6299.0,
+        ma10d: 40143.66,
+        ma10dDir: '向下',
+        ma10w: 43583.53,
+        ma10wDir: '向下',
+        ma10m: 42044.27,
+        ma10mDir: '向上',
+        ma10mBiasPct: -7.30,
+        drawdown20dPct: -7.29,
+        volMultiple20d: 0.85,
+        maState: 'long_down',
+        belowMaPct: 38,
+        marginRatio: 154.2,
+        otcMarginRatio: 151.0,
+        vix: 21,
+        noWatchDays: 4,
+        govStabilization: false,
+        chartSeries: [],
+        spxChartSeries: []
+      }
+    };
+
+    let state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+    let liveSyncTimer = null;
+
+    function loadSavedUserState() {
+      try {
+        const raw = localStorage.getItem(USER_STORAGE_KEY);
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        if (typeof saved.totalEquity === 'number' && saved.totalEquity > 0) {
+          state.totalEquity = saved.totalEquity;
+        }
+        if (Array.isArray(saved.positions)) {
+          state.positions = saved.positions;
+        }
+        if (typeof saved.govStabilization === 'boolean') {
+          state.twWater.govStabilization = saved.govStabilization;
+        }
+        if (typeof saved.isPrivacyMasked === 'boolean') {
+          state.isPrivacyMasked = saved.isPrivacyMasked;
+        }
+      } catch (_) {}
+    }
+
+    function persistUserState() {
+      try {
+        localStorage.setItem(USER_STORAGE_KEY, JSON.stringify({
+          totalEquity: state.totalEquity,
+          positions: state.positions,
+          govStabilization: state.twWater.govStabilization,
+          isPrivacyMasked: state.isPrivacyMasked
+        }));
+      } catch (_) {}
+    }
+
+    const els = {
+      leverageDisplay: document.getElementById('leverage-display'),
+      leverageUnit: document.getElementById('leverage-unit'),
+      statusBadge: document.getElementById('status-badge'),
+      compassExpMini: document.getElementById('compass-exp-mini'),
+      cashRatioDisplay: document.getElementById('cash-ratio-display'),
+      needle: document.getElementById('compass-needle'),
+      needleHubRing: document.getElementById('needle-hub-ring'),
+      needleCenterDot: document.getElementById('needle-center-dot'),
+      activeArc: document.getElementById('active-gauge-arc'),
+      inputExposure: document.getElementById('input-exposure'),
+      exposureMasked: document.getElementById('exposure-masked'),
+      spSensitivity: document.getElementById('sp-sensitivity-display'),
+      remainingCash: document.getElementById('remaining-cash-display'),
+      inputTotalEquity: document.getElementById('input-total-equity'),
+      equityMasked: document.getElementById('equity-masked'),
+      positionsContainer: document.getElementById('positions-groups-container'),
+      positionsWrapper: document.getElementById('positions-wrapper'),
+      chevronPositions: document.getElementById('chevron-positions'),
+      sessionBadge: document.getElementById('market-session-badge'),
+      quoteLastUpdated: document.getElementById('quote-last-updated')
+    };
+
+    const CX = 180;
+    const CY = 175;
+    const R = 132;
+    const MAX_LEVERAGE = 3.0;
+
+    function polarToCartesian(cx, cy, radius, angleInDegrees) {
+      const angleInRadians = (angleInDegrees * Math.PI) / 180.0;
+      return {
+        x: cx + radius * Math.cos(angleInRadians),
+        y: cy + radius * Math.sin(angleInRadians)
+      };
+    }
+
+    function describeArc(cx, cy, radius, startAngle, endAngle) {
+      const start = polarToCartesian(cx, cy, radius, startAngle);
+      const end = polarToCartesian(cx, cy, radius, endAngle);
+      const largeArcFlag = Math.abs(endAngle - startAngle) <= 180 ? '0' : '1';
+      return ['M', start.x.toFixed(2), start.y.toFixed(2), 'A', radius, radius, 0, largeArcFlag, 1, end.x.toFixed(2), end.y.toFixed(2)].join(' ');
+    }
+
+    function leverageToAngle(lev) {
+      const clamped = Math.max(0, Math.min(MAX_LEVERAGE, lev));
+      return 180 + (clamped / MAX_LEVERAGE) * 180;
+    }
+
+    function getZoneTheme(lev) {
+      if (lev < 0.5) {
+        return { label: '防守現金', color: '#2B5B84', needleStops: ['#5A8FB8', '#2B5B84', '#1C1C1A'] };
+      } else if (lev < 1.2) {
+        return { label: '穩健巡航', color: '#3B7A75', needleStops: ['#5FA39D', '#3B7A75', '#1F3A3D'] };
+      } else if (lev < 2.0) {
+        return { label: '積極順勢', color: '#C86D3B', needleStops: ['#E29568', '#C86D3B', '#8E461F'] };
+      } else {
+        return { label: '高槓桿警戒', color: '#B83A2D', needleStops: ['#DC6B5F', '#B83A2D', '#7A1F16'] };
+      }
+    }
+
+    function initGaugeGeometry() {
+      const bgGroup = document.getElementById('gauge-bg-segments');
+      const ticksGroup = document.getElementById('gauge-ticks');
+      if (!bgGroup || !ticksGroup) return;
+
+      const segments = [
+        { from: 0, to: 0.5, color: '#E3ECF3' },
+        { from: 0.5, to: 1.2, color: '#E2ECEB' },
+        { from: 1.2, to: 2.0, color: '#F5E8E0' },
+        { from: 2.0, to: 3.0, color: '#F3DFDD' }
+      ];
+
+      bgGroup.innerHTML = segments.map(seg => {
+        const d = describeArc(CX, CY, R, leverageToAngle(seg.from), leverageToAngle(seg.to));
+        return `<path d="${d}" stroke="${seg.color}" />`;
+      }).join('');
+
+      const ticks = [
+        { val: 0.0, text: '0.0' },
+        { val: 0.5, text: '0.5' },
+        { val: 1.0, text: '1.0' },
+        { val: 1.5, text: '1.5' },
+        { val: 2.0, text: '2.0' },
+        { val: 2.5, text: '2.5' },
+        { val: 3.0, text: '3.0x' }
+      ];
+
+      ticksGroup.innerHTML = ticks.map(t => {
+        const ang = leverageToAngle(t.val);
+        const pOuter = polarToCartesian(CX, CY, R - 13, ang);
+        const pInner = polarToCartesian(CX, CY, R - 21, ang);
+        const pLabel = polarToCartesian(CX, CY, R - 33, ang);
+        return `
+          <line x1="${pOuter.x.toFixed(1)}" y1="${pOuter.y.toFixed(1)}" x2="${pInner.x.toFixed(1)}" y2="${pInner.y.toFixed(1)}" stroke="#6B6A65" stroke-width="1.5" stroke-linecap="round" />
+          <text x="${pLabel.x.toFixed(1)}" y="${pLabel.y.toFixed(1)}" fill="#6B6A65" font-size="10.5" font-weight="600" font-family="Inter, Noto Sans TC, sans-serif" text-anchor="middle" dominant-baseline="middle">${t.text}</text>
+        `;
+      }).join('');
+    }
+
+    function formatCurrency(num) {
+      return Math.round(num).toLocaleString('en-US');
+    }
+
+    function parseFormattedNumber(str) {
+      const cleaned = String(str || '').replace(/[^0-9.]/g, '');
+      const num = parseFloat(cleaned);
+      return isNaN(num) ? 0 : num;
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      if (!toast) return;
+      toast.textContent = msg;
+      toast.classList.remove('opacity-0');
+      toast.classList.add('opacity-100');
+      clearTimeout(toast._timer);
+      toast._timer = setTimeout(() => {
+        toast.classList.remove('opacity-100');
+        toast.classList.add('opacity-0');
+      }, 2400);
+    }
+
+    function getPositionMarketValue(pos) {
+      if (pos.inputMode === 'shares') {
+        return (Number(pos.shares) || 0) * (Number(pos.price) || 0);
+      }
+      return Number(pos.manualAmount) || 0;
+    }
+
+    function getPositionExposure(pos) {
+      return getPositionMarketValue(pos) * (Number(pos.leverage) || 1);
+    }
+
+    function calculateTotalExposure() {
+      return state.positions.reduce((sum, p) => sum + getPositionExposure(p), 0);
+    }
+
+    // ==================== 44 族飛輪渲染與「⑤ 廣度」連動計算 ====================
+    function getCurrentIndexZoneKey() {
+      const ma = state.twWater.maState;
+      if (ma === 'all_down') return 'ice';
+      if (ma === 'long_down') return 'cold';
+      if (ma === 'all_up') return 'boil';
+      if (ma === 'long_up') return 'hot';
+      return 'warm';
+    }
+
+        const VALID_FLYWHEEL_ZONES = new Set(['ice', 'cold', 'warm', 'hot', 'boil']);
+
+    function inferFlywheelZoneFromBias(bias10m) {
+      if (bias10m <= -10) return 'ice';
+      if (bias10m <= -3) return 'cold';
+      if (bias10m < 4.5) return 'warm';
+      if (bias10m < 10) return 'hot';
+      return 'boil';
+    }
+
+    function applySnapshotSectorsToFlywheel(snapshot) {
+      if (!snapshot || typeof snapshot !== 'object') return false;
+
+      let updated = false;
+
+      if (Array.isArray(snapshot.sectors) && snapshot.sectors.length > 0) {
+        const existingById = new Map(
+          (state.flywheel?.sectors || []).map((s) => [s.id, s])
+        );
+
+        const parsedSectors = snapshot.sectors
+          .map((item, idx) => {
+            if (!item || typeof item !== 'object') return null;
+
+            const id = typeof item.id === 'string' && item.id.trim()
+              ? item.id.trim()
+              : `sec-${idx + 1}`;
+            const prev = existingById.get(id) || {};
+
+            const name = typeof item.name === 'string' && item.name.trim()
+              ? item.name.trim()
+              : (prev.name || id);
+            const cat = typeof item.cat === 'string' && item.cat.trim()
+              ? item.cat.trim()
+              : (prev.cat || '上市類股');
+
+            const biasRaw = Number(item.bias10m);
+            const bias10m = Number.isFinite(biasRaw)
+              ? Number(biasRaw.toFixed(1))
+              : (typeof prev.bias10m === 'number' && Number.isFinite(prev.bias10m) ? prev.bias10m : 0);
+
+            const volRaw = Number(item.vol);
+            const vol = Number.isFinite(volRaw) && volRaw >= 0
+              ? Number(volRaw.toFixed(2))
+              : (typeof prev.vol === 'number' && Number.isFinite(prev.vol) ? prev.vol : 1);
+
+            const zoneCandidate = typeof item.zone === 'string' ? item.zone.trim() : '';
+            const zone = VALID_FLYWHEEL_ZONES.has(zoneCandidate)
+              ? zoneCandidate
+              : inferFlywheelZoneFromBias(bias10m);
+
+            const isBreakout = typeof item.isBreakout === 'boolean'
+              ? item.isBreakout
+              : Boolean(prev.isBreakout);
+
+            return { id, name, cat, zone, bias10m, vol, isBreakout };
+          })
+          .filter(Boolean);
+
+        if (parsedSectors.length > 0) {
+          state.flywheel.sectors = parsedSectors;
+          if (
+            state.flywheel.selectedSectorId &&
+            !parsedSectors.some((s) => s.id === state.flywheel.selectedSectorId)
+          ) {
+            state.flywheel.selectedSectorId = null;
+          }
+          updated = true;
+        }
+      }
+
+      const rawNoWatch = snapshot.noWatchDays22d ?? snapshot.noWatchDays;
+      const parsedNoWatch = Number(rawNoWatch);
+      if (rawNoWatch !== undefined && rawNoWatch !== null && Number.isFinite(parsedNoWatch) && parsedNoWatch >= 0) {
+        const totalDays = Math.round(parsedNoWatch);
+        const hasTodayBreakout = Array.isArray(state.flywheel?.sectors)
+          ? state.flywheel.sectors.some((s) => s.isBreakout)
+          : false;
+
+        state.flywheel.baseNoWatchDays21d = Math.max(0, totalDays - (hasTodayBreakout ? 0 : 1));
+        state.twWater.noWatchDays = totalDays;
+        updated = true;
+      }
+
+      if (updated && typeof updateTwWaterDashboard === 'function') {
+        updateTwWaterDashboard();
+      }
+
+      return updated;
+    }
+
+    function syncFlywheelAndBreadth() {
+      const fw = state.flywheel;
+      const sectors = fw.sectors;
+      const breakoutCount = sectors.filter(s => s.isBreakout).length;
+      const isAllZeroToday = breakoutCount === 0;
+      const totalNoWatch22d = fw.baseNoWatchDays21d + (isAllZeroToday ? 1 : 0);
+
+      state.twWater.noWatchDays = totalNoWatch22d;
+
+      const idxZ = FLYWHEEL_ZONES[getCurrentIndexZoneKey()];
+      const barZone = document.getElementById('fw-bar-outer-zone');
+      const barBrk = document.getElementById('fw-bar-breakout');
+      const barNoWatch = document.getElementById('fw-bar-nowatch');
+      if (barZone) {
+        barZone.textContent = idxZ.label;
+        barZone.style.backgroundColor = idxZ.bgHex;
+        barZone.style.color = idxZ.color;
+      }
+      if (barBrk) {
+        barBrk.textContent = `${breakoutCount} / 44 族`;
+        barBrk.style.color = isAllZeroToday ? '#1d4ed8' : '#c2410c';
+      }
+      if (barNoWatch) barNoWatch.textContent = `${totalNoWatch22d} 天`;
+
+      if (fw.isExpanded) {
+        renderFlywheelCenterHub();
+        renderFlywheelSvg();
+        renderFlywheelTagCloud();
+      }
+    }
+
+    function renderFlywheelCenterHub() {
+      const fw = state.flywheel;
+      const subTag = document.getElementById('hub-sub-tag');
+      const title = document.getElementById('hub-title');
+      const zonePill = document.getElementById('hub-zone-pill');
+      const metrics = document.getElementById('hub-metrics');
+      const btn = document.getElementById('hub-breakout-btn');
+      if (!subTag || !title || !zonePill || !metrics || !btn) return;
+
+      const sec = fw.sectors.find(s => s.id === fw.selectedSectorId);
+      if (!sec) {
+        const z = FLYWHEEL_ZONES[getCurrentIndexZoneKey()];
+        const sign = state.twWater.ma10mBiasPct >= 0 ? '+' : '';
+        subTag.textContent = '外圈大盤指數';
+        title.textContent = '加權指數';
+        zonePill.textContent = `${z.icon} ${z.label}`;
+        zonePill.style.backgroundColor = z.tint;
+        zonePill.style.color = z.color;
+        metrics.textContent = `10月乖離 ${sign}${Number(state.twWater.ma10mBiasPct).toFixed(2)}%`;
+        btn.textContent = '左側靠等 · 醞釀中';
+        btn.className = 'mt-1.5 px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-[#F6F5F0] text-[#6B6A65] border border-[#DCD9D0] transition cursor-pointer';
+        return;
+      }
+
+      const z = FLYWHEEL_ZONES[sec.zone];
+      const sign = sec.bias10m >= 0 ? '+' : '';
+      subTag.textContent = sec.cat;
+      title.textContent = sec.name;
+      zonePill.textContent = `${z.icon} ${z.label}`;
+      zonePill.style.backgroundColor = z.tint;
+      zonePill.style.color = z.color;
+      metrics.textContent = `乖離 ${sign}${sec.bias10m.toFixed(1)}% · 量 ${sec.vol.toFixed(2)}×`;
+
+      if (sec.isBreakout) {
+        btn.textContent = '帶量創20日高 ✓ (點擊切換)';
+        btn.className = 'mt-1.5 px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-[#C86D3B]/15 text-[#C86D3B] border border-[#C86D3B]/40 transition cursor-pointer';
+      } else {
+        btn.textContent = '未突破 20 日高 (點擊測試)';
+        btn.className = 'mt-1.5 px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-[#F6F5F0] hover:bg-[#EAE8E1] text-[#6B6A65] border border-[#DCD9D0] transition cursor-pointer';
+      }
+    }
+
+    function renderFlywheelSvg() {
+      const CX = 230;
+      const CY = 230;
+      const outerGroup = document.getElementById('fw-outer-arcs');
+      const innerGroup = document.getElementById('fw-inner-arcs');
+      const pointerGroup = document.getElementById('fw-index-pointer');
+      const nodesGroup = document.getElementById('fw-sector-nodes');
+      if (!outerGroup || !innerGroup || !pointerGroup || !nodesGroup) return;
+
+      const fw = state.flywheel;
+      const indexZoneKey = getCurrentIndexZoneKey();
+      const zoneList = Object.values(FLYWHEEL_ZONES);
+
+      const donutArc = (rIn, rOut, start, end) => {
+        const p1 = polarToCartesian(CX, CY, rOut, start);
+        const p2 = polarToCartesian(CX, CY, rOut, end);
+        const p3 = polarToCartesian(CX, CY, rIn, end);
+        const p4 = polarToCartesian(CX, CY, rIn, start);
+        const large = end - start > 180 ? 1 : 0;
+        return `M ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} A ${rOut} ${rOut} 0 ${large} 1 ${p2.x.toFixed(1)} ${p2.y.toFixed(1)} L ${p3.x.toFixed(1)} ${p3.y.toFixed(1)} A ${rIn} ${rIn} 0 ${large} 0 ${p4.x.toFixed(1)} ${p4.y.toFixed(1)} Z`;
+      };
+
+      outerGroup.innerHTML = zoneList.map(z => {
+        const isActive = indexZoneKey === z.key;
+        const d = donutArc(180, 216, z.start, z.end);
+        const mid = (z.start + z.end) / 2;
+        const lp = polarToCartesian(CX, CY, 198, mid);
+        return `
+          <g class="cursor-pointer" data-zone-arc="${z.key}">
+            <path d="${d}" fill="${isActive ? z.color : z.tint}" stroke="#FFFFFF" stroke-width="2" />
+            <text x="${lp.x.toFixed(1)}" y="${lp.y.toFixed(1)}" text-anchor="middle" dominant-baseline="middle"
+              fill="${isActive ? '#FFFFFF' : z.color}" font-size="11" font-weight="700">
+              ${z.short}
+            </text>
+          </g>
+        `;
+      }).join('');
+
+      innerGroup.innerHTML = zoneList.map(z => {
+        const isFiltered = fw.activeZoneFilter === z.key;
+        const d = donutArc(92, 174, z.start, z.end);
+        return `
+          <path d="${d}" fill="${z.tint}" fill-opacity="${isFiltered ? '1' : '0.45'}"
+            stroke="${isFiltered ? z.color : '#E5E3DC'}" stroke-width="${isFiltered ? '1.8' : '1'}"
+            class="cursor-pointer transition" data-zone-arc="${z.key}" />
+        `;
+      }).join('');
+
+      const idxZ = FLYWHEEL_ZONES[indexZoneKey];
+      const idxAng = (idxZ.start + idxZ.end) / 2;
+      const pTip = polarToCartesian(CX, CY, 224, idxAng);
+      const pL = polarToCartesian(CX, CY, 214, idxAng - 3.5);
+      const pR = polarToCartesian(CX, CY, 214, idxAng + 3.5);
+      pointerGroup.innerHTML = `<polygon points="${pTip.x.toFixed(1)},${pTip.y.toFixed(1)} ${pL.x.toFixed(1)},${pL.y.toFixed(1)} ${pR.x.toFixed(1)},${pR.y.toFixed(1)}" fill="#1C1C1A" />`;
+
+      const grouped = { ice: [], cold: [], warm: [], hot: [], boil: [] };
+      fw.sectors.forEach(s => grouped[s.zone]?.push(s));
+
+      let html = '';
+      Object.entries(grouped).forEach(([zKey, items]) => {
+        const z = FLYWHEEL_ZONES[zKey];
+        const pad = 6;
+        const usable = (z.end - z.start) - pad * 2;
+        items.forEach((sec, idx) => {
+          const frac = items.length === 1 ? 0.5 : idx / (items.length - 1);
+          const ang = z.start + pad + frac * usable;
+          const r = idx % 3 === 0 ? 108 : idx % 3 === 1 ? 134 : 158;
+          const pos = polarToCartesian(CX, CY, r, ang);
+          const isSel = sec.id === fw.selectedSectorId;
+          const dimmed = fw.activeZoneFilter !== 'ALL' && fw.activeZoneFilter !== sec.zone;
+
+          const breakoutRing = sec.isBreakout
+            ? `<circle cx="${pos.x.toFixed(1)}" cy="${pos.y.toFixed(1)}" r="9" fill="none" stroke="#C86D3B" stroke-width="1.8" />`
+            : '';
+          const selRing = isSel
+            ? `<circle cx="${pos.x.toFixed(1)}" cy="${pos.y.toFixed(1)}" r="10.5" fill="none" stroke="#1C1C1A" stroke-width="1.8" stroke-dasharray="2 2" />`
+            : '';
+
+          const core = sec.cat === '核心細分'
+            ? `<rect x="${(pos.x - 4.4).toFixed(1)}" y="${(pos.y - 4.4).toFixed(1)}" width="8.8" height="8.8" rx="1.8" transform="rotate(45 ${pos.x.toFixed(1)} ${pos.y.toFixed(1)})" fill="${isSel ? '#1C1C1A' : z.color}" stroke="#FFFFFF" stroke-width="1.2" class="node-shape" />`
+            : `<circle cx="${pos.x.toFixed(1)}" cy="${pos.y.toFixed(1)}" r="4.8" fill="${isSel ? '#1C1C1A' : z.color}" stroke="#FFFFFF" stroke-width="1.2" class="node-shape" />`;
+
+          html += `
+            <g class="flywheel-node" data-node-id="${sec.id}" opacity="${dimmed ? '0.22' : '1'}">
+              <title>${sec.name}（${z.label} · 乖離 ${sec.bias10m >= 0 ? '+' : ''}${sec.bias10m}%）</title>
+              ${breakoutRing}
+              ${selRing}
+              ${core}
+            </g>
+          `;
+        });
+      });
+      nodesGroup.innerHTML = html;
+    }
+
+    function renderFlywheelTagCloud() {
+      const fw = state.flywheel;
+      const counts = { ALL: fw.sectors.length, ice: 0, cold: 0, warm: 0, hot: 0, boil: 0 };
+      fw.sectors.forEach(s => {
+        if (counts[s.zone] !== undefined) counts[s.zone]++;
+      });
+      Object.entries(counts).forEach(([k, v]) => {
+        const el = document.getElementById(`cnt-${k}`);
+        if (el) el.textContent = `(${v})`;
+      });
+
+      const list = fw.activeZoneFilter === 'ALL'
+        ? fw.sectors
+        : fw.sectors.filter(s => s.zone === fw.activeZoneFilter);
+
+      const container = document.getElementById('sector-tag-cloud');
+      if (!container) return;
+
+      if (list.length === 0) {
+        container.innerHTML = `<span class="text-[11px] text-[#6B6A65] py-1">目前此水溫區無族群</span>`;
+        return;
+      }
+
+      container.innerHTML = list.map(sec => {
+        const z = FLYWHEEL_ZONES[sec.zone];
+        const isSel = sec.id === fw.selectedSectorId;
+        const sign = sec.bias10m >= 0 ? '+' : '';
+        return `
+          <button type="button" data-pill-id="${sec.id}"
+            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] border transition cursor-pointer ${
+              isSel
+                ? 'bg-[#1C1C1A] text-white border-[#1C1C1A] font-bold'
+                : 'bg-white hover:bg-[#EAE8E1] text-[#1C1C1A] border-[#DCD9D0] font-medium'
+            }">
+            <span class="w-2 h-2 rounded-full shrink-0" style="background-color: ${isSel ? '#FFFFFF' : z.color}"></span>
+            <span>${sec.name}</span>
+            <span class="font-mono-num text-[10.5px] ${isSel ? 'text-white/80' : 'text-[#6B6A65]'}">${sign}${sec.bias10m.toFixed(1)}%</span>
+            ${sec.isBreakout ? '<span class="w-1.5 h-1.5 rounded-full bg-[#C86D3B]" title="帶量突破 20 日高"></span>' : ''}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function parseValidCloses(closes) {
+      if (!Array.isArray(closes)) return [];
+      return closes
+        .filter((v) => v !== null && v !== '' && typeof v !== 'boolean')
+        .map(Number)
+        .filter((n) => Number.isFinite(n) && n > 0);
+    }
+
+    function clampBreadthPct(val) {
+      const num = Number(val);
+      if (!Number.isFinite(num)) return null;
+      return Number(Math.max(0, Math.min(100, num)).toFixed(1));
+    }
+
+    function calcBreadthDelta(curr, prev) {
+      if (typeof curr !== 'number' || !Number.isFinite(curr)) return null;
+      if (typeof prev !== 'number' || !Number.isFinite(prev)) return null;
+      return Number((curr - prev).toFixed(1));
+    }
+
+    function formatSignedOneDecimal(val) {
+      if (typeof val !== 'number' || !Number.isFinite(val)) return '--%';
+      const normalized = Object.is(val, -0) ? 0 : val;
+      const sign = normalized > 0 ? '+' : '';
+      return `${sign}${normalized.toFixed(1)}%`;
+    }
+
+    function formatDeltaParen(delta) {
+      if (typeof delta !== 'number' || !Number.isFinite(delta)) return '';
+      return `(${formatSignedOneDecimal(delta)})`;
+    }
+
+    function resolveSlopeMeta(delta) {
+      if (typeof delta !== 'number' || !Number.isFinite(delta)) {
+        return { text: '— 無前日基準', dir: 'flat' };
+      }
+      if (delta > 0) return { text: '↗ 走高 (Rising)', dir: 'up' };
+      if (delta < 0) return { text: '↘ 走低 (Falling)', dir: 'down' };
+      return { text: '→ 持平 (Flat)', dir: 'flat' };
+    }
+
+    function computeFastSlowAtIndex(closes, endIdx, rspSpyRatio = 1.0) {
+      if (!Array.isArray(closes) || closes.length === 0) return null;
+
+      const rawEnd = Number.isInteger(endIdx) ? endIdx : closes.length - 1;
+      const safeEnd = Math.max(0, Math.min(rawEnd, closes.length - 1));
+      const validSlice = parseValidCloses(closes.slice(0, safeEnd + 1));
+
+      if (validSlice.length < 20) return null;
+
+      const avg = (arr, period) => {
+        const len = Math.min(period, arr.length);
+        const sub = arr.slice(-len);
+        return sub.reduce((acc, v) => acc + v, 0) / len;
+      };
+
+      const latest = validSlice[validSlice.length - 1];
+      const ma20 = avg(validSlice, 20);
+      const ma50 = avg(validSlice, 50);
+
+      const ratio = typeof rspSpyRatio === 'number' && Number.isFinite(rspSpyRatio) ? rspSpyRatio : 1.0;
+      const ratioAdj = (ratio - 1) * 120;
+
+      const rawFast = ma20 > 0 ? 50 + ((latest - ma20) / ma20) * 650 + ratioAdj : 50;
+      const rawSlow = ma50 > 0 ? 50 + ((latest - ma50) / ma50) * 550 + ratioAdj * 0.7 : 50;
+
+      const mm20 = clampBreadthPct(rawFast);
+      const s5fi50 = clampBreadthPct(rawSlow);
+      if (mm20 === null || s5fi50 === null) return null;
+
+      return {
+        mm20,
+        s5fi50,
+        diff: Number((mm20 - s5fi50).toFixed(1)),
+        isPartial50: validSlice.length < 50
+      };
+    }
+
+    function updateFastSlowPanel(panelState, currentLeverage = null) {
+      if (!state.fastSlow || typeof state.fastSlow !== 'object') {
+        state.fastSlow = {};
+      }
+      if (panelState && typeof panelState === 'object') {
+        Object.assign(state.fastSlow, panelState);
+      }
+
+      const fs = state.fastSlow;
+      const {
+        mm20,
+        s5fi50,
+        prevMm20 = null,
+        prevS5fi50 = null,
+        asOfDate = '',
+        spyPrice = null,
+        sourceLabel = ''
+      } = fs;
+
+      const fastValEl = document.getElementById('mmtw-20d-val');
+      const fastDeltaEl = document.getElementById('mmtw-20d-delta');
+      const fastSlopeEl = document.getElementById('mmtw-20d-slope');
+
+      const slowValEl = document.getElementById('s5fi-50d-val');
+      const slowDeltaEl = document.getElementById('s5fi-50d-delta');
+      const slowSlopeEl = document.getElementById('s5fi-50d-slope');
+      const diffEl = document.getElementById('fast-slow-diff');
+      const metaEl = document.getElementById('fast-slow-meta');
+
+      const badgeEl = document.getElementById('fs-signal-badge');
+      const titleEl = document.getElementById('fs-regime-title');
+      const maxLevEl = document.getElementById('fs-max-lev-pill');
+      const adviceEl = document.getElementById('fs-regime-advice');
+      const noteEl = document.getElementById('fs-breadth-note');
+      const crossEl = document.getElementById('fs-cross-status');
+
+      let lev = null;
+      if (typeof currentLeverage === 'number' && Number.isFinite(currentLeverage)) {
+        lev = currentLeverage;
+      } else {
+        const equity = Number(state.totalEquity);
+        const exposure = typeof calculateTotalExposure === 'function' ? Number(calculateTotalExposure()) : NaN;
+        if (Number.isFinite(equity) && equity > 0 && Number.isFinite(exposure)) {
+          lev = exposure / equity;
+        }
+      }
+
+      if (
+        typeof mm20 !== 'number' || !Number.isFinite(mm20) ||
+        typeof s5fi50 !== 'number' || !Number.isFinite(s5fi50)
+      ) {
+        if (fastValEl) fastValEl.textContent = '--%';
+        if (fastDeltaEl) { fastDeltaEl.textContent = ''; fastDeltaEl.dataset.dir = 'flat'; }
+        if (fastSlopeEl) { fastSlopeEl.textContent = '— 無前日基準'; fastSlopeEl.dataset.dir = 'flat'; }
+
+        if (slowValEl) slowValEl.textContent = '--%';
+        if (slowDeltaEl) { slowDeltaEl.textContent = ''; slowDeltaEl.dataset.dir = 'flat'; }
+        if (slowSlopeEl) { slowSlopeEl.textContent = '— 無前日基準'; slowSlopeEl.dataset.dir = 'flat'; }
+
+        if (diffEl) {
+          diffEl.textContent = '--%';
+          diffEl.className = 'font-mono-num font-bold text-[#6B6A65]';
+        }
+        if (metaEl) metaEl.textContent = '資料不足（需至少 20 日有效收盤）';
+        if (badgeEl) {
+          badgeEl.textContent = '待確認';
+          badgeEl.className = 'px-3 py-1 rounded-full text-[12px] font-bold bg-[#6B6A65]/15 text-[#6B6A65] whitespace-nowrap';
+        }
+        if (titleEl) titleEl.textContent = '資料不足（暫無訊號）';
+        if (maxLevEl) maxLevEl.textContent = '建議 --x';
+        if (adviceEl) adviceEl.textContent = '需至少 20 個交易日有效收盤價方可計算快慢線狀態。';
+        if (noteEl) noteEl.textContent = 'SPX -- · RSP -- · MMTW --% · S5FI --%';
+        if (crossEl) {
+          crossEl.textContent = lev !== null ? `目前槓桿 ${lev.toFixed(2)}x` : '槓桿待計算（淨值須大於 0）';
+          crossEl.className = 'font-bold text-[#6B6A65] bg-[#6B6A65]/10 px-2 py-0.5 rounded-md';
+        }
+        return;
+      }
+
+      const mm20Delta = calcBreadthDelta(mm20, prevMm20);
+      const s5fiDelta = calcBreadthDelta(s5fi50, prevS5fi50);
+
+      const fastSlope = resolveSlopeMeta(mm20Delta);
+      const slowSlope = resolveSlopeMeta(s5fiDelta);
+
+      if (fastValEl) fastValEl.textContent = `${mm20.toFixed(1)}%`;
+      if (fastDeltaEl) {
+        fastDeltaEl.textContent = formatDeltaParen(mm20Delta);
+        fastDeltaEl.dataset.dir = fastSlope.dir;
+      }
+      if (fastSlopeEl) {
+        fastSlopeEl.textContent = fastSlope.text;
+        fastSlopeEl.dataset.dir = fastSlope.dir;
+      }
+
+      if (slowValEl) slowValEl.textContent = `${s5fi50.toFixed(1)}%`;
+      if (slowDeltaEl) {
+        slowDeltaEl.textContent = formatDeltaParen(s5fiDelta);
+        slowDeltaEl.dataset.dir = slowSlope.dir;
+      }
+      if (slowSlopeEl) {
+        slowSlopeEl.textContent = slowSlope.text;
+        slowSlopeEl.dataset.dir = slowSlope.dir;
+      }
+
+      const diff = Number((mm20 - s5fi50).toFixed(1));
+      if (diffEl) {
+        diffEl.textContent = formatSignedOneDecimal(diff);
+        diffEl.className = `font-mono-num font-bold ${diff >= 0 ? 'text-[#3B7A75]' : 'text-[#B83A2D]'}`;
+      }
+
+      if (metaEl) {
+        const pricePart = typeof spyPrice === 'number' && Number.isFinite(spyPrice)
+          ? `SPY $${spyPrice.toFixed(2)}`
+          : '';
+        metaEl.textContent = [
+          asOfDate ? `${asOfDate} 收盤` : '',
+          pricePart,
+          sourceLabel
+        ].filter(Boolean).join(' · ');
+      }
+
+      let maxLev = 1.2;
+      if (mm20 > s5fi50 && fastSlope.dir === 'up') {
+        maxLev = 1.8;
+        if (badgeEl) {
+          badgeEl.textContent = '多頭共振';
+          badgeEl.className = 'px-3 py-1 rounded-full text-[12px] font-bold bg-[#3B7A75]/15 text-[#3B7A75] whitespace-nowrap';
+        }
+        if (titleEl) titleEl.textContent = '多頭共振（順風加速）';
+        if (adviceEl) adviceEl.textContent = '快線高於慢線且走高，短中線動能同步偏多，可適度順勢持倉並留意槓桿上限。';
+      } else if (mm20 < s5fi50 && fastSlope.dir === 'down') {
+        maxLev = 0.8;
+        if (badgeEl) {
+          badgeEl.textContent = '空頭修正';
+          badgeEl.className = 'px-3 py-1 rounded-full text-[12px] font-bold bg-[#B83A2D]/15 text-[#B83A2D] whitespace-nowrap';
+        }
+        if (titleEl) titleEl.textContent = '空頭修正（逆風收縮）';
+        if (adviceEl) adviceEl.textContent = '快線低於慢線且持續走低，市場廣度偏弱，建議降低槓桿、保留防守現金等待轉折。';
+      } else {
+        maxLev = 1.2;
+        if (badgeEl) {
+          badgeEl.textContent = '震盪分化';
+          badgeEl.className = 'px-3 py-1 rounded-full text-[12px] font-bold bg-[#C86D3B]/15 text-[#C86D3B] whitespace-nowrap';
+        }
+        if (titleEl) titleEl.textContent = '震盪分化（中性巡航）';
+        if (adviceEl) adviceEl.textContent = '快慢線呈現交叉或背離整理，建議維持穩健巡航部位，避免過度追價。';
+      }
+
+      if (maxLevEl) maxLevEl.textContent = `建議 ≤ ${maxLev.toFixed(1)}x`;
+      if (noteEl) {
+        const spxText = typeof fs.spxClose === 'number' && Number.isFinite(fs.spxClose)
+          ? fs.spxClose.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+          : '--';
+        const rspText = typeof fs.rspClose === 'number' && Number.isFinite(fs.rspClose)
+          ? fs.rspClose.toFixed(2)
+          : '--';
+        noteEl.textContent = `SPX ${spxText} · RSP ${rspText} · MMTW ${mm20.toFixed(1)}% · S5FI ${s5fi50.toFixed(1)}%`;
+      }
+      if (crossEl) {
+        if (lev === null) {
+          crossEl.textContent = '⚠ 槓桿無法計算（淨值須 > 0）';
+          crossEl.className = 'font-bold text-[#C86D3B] bg-[#C86D3B]/10 px-2 py-0.5 rounded-md';
+        } else {
+          const isSafe = lev <= maxLev;
+          crossEl.textContent = isSafe
+            ? `✓ ${lev.toFixed(2)}x 符合建議上限 (≤ ${maxLev.toFixed(1)}x)`
+            : `⚠ ${lev.toFixed(2)}x 高於建議上限 (≤ ${maxLev.toFixed(1)}x)`;
+          crossEl.className = isSafe
+            ? 'font-bold text-[#3B7A75] bg-[#3B7A75]/10 px-2 py-0.5 rounded-md'
+            : 'font-bold text-[#B83A2D] bg-[#B83A2D]/10 px-2 py-0.5 rounded-md';
+        }
+      }
+    }
+
+    function syncFastSlowFromCloses(closes, options = {}) {
+      const validCloses = parseValidCloses(closes);
+      if (validCloses.length < 20) {
+        updateFastSlowPanel({
+          mm20: null,
+          s5fi50: null,
+          prevMm20: null,
+          prevS5fi50: null,
+          spxClose: null,
+          rspClose: null,
+          sourceLabel: ''
+        });
+        return null;
+      }
+
+      const {
+        asOfDate = '',
+        spyPrice = null,
+        spxClose = null,
+        rspClose = null,
+        rspSpyRatio = 1.0,
+        prevRspSpyRatio = null
+      } = options;
+
+      const safeRatio = typeof rspSpyRatio === 'number' && Number.isFinite(rspSpyRatio) ? rspSpyRatio : 1.0;
+      const safePrevRatio = typeof prevRspSpyRatio === 'number' && Number.isFinite(prevRspSpyRatio)
+        ? prevRspSpyRatio
+        : safeRatio;
+
+      const today = computeFastSlowAtIndex(validCloses, validCloses.length - 1, safeRatio);
+      const yesterday = validCloses.length >= 21
+        ? computeFastSlowAtIndex(validCloses, validCloses.length - 2, safePrevRatio)
+        : null;
+
+      if (!today) {
+        updateFastSlowPanel({
+          mm20: null,
+          s5fi50: null,
+          prevMm20: null,
+          prevS5fi50: null,
+          spxClose: null,
+          rspClose: null,
+          sourceLabel: ''
+        });
+        return null;
+      }
+
+      updateFastSlowPanel({
+        mm20: today.mm20,
+        s5fi50: today.s5fi50,
+        prevMm20: yesterday ? yesterday.mm20 : null,
+        prevS5fi50: yesterday ? yesterday.s5fi50 : null,
+        asOfDate,
+        spyPrice,
+        spxClose: typeof spxClose === 'number' && Number.isFinite(spxClose) ? spxClose : null,
+        rspClose: typeof rspClose === 'number' && Number.isFinite(rspClose) ? rspClose : null,
+        sourceLabel: today.isPartial50 ? '序列推估值（S5FI 不足 50 日）' : '序列推估值'
+      });
+
+      return { today, yesterday };
+    }
+
+    function setSignalLamp(idx, isActive, tone = 'red') {
+      const card = document.getElementById(`sig-card-${idx}`);
+      const badge = document.getElementById(`sig-badge-${idx}`);
+      const dot = document.getElementById(`sig-dot-${idx}`);
+      if (!card || !badge || !dot) return;
+
+      if (!isActive) {
+        card.className = 'bg-white rounded-2xl p-3 border border-[#E5E3DC] space-y-1.5 transition-all';
+        badge.className = 'inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#F6F5F0] border border-[#DCD9D0] shrink-0 transition-all';
+        dot.className = 'w-2 h-2 rounded-full border-2 border-[#A8A69E] bg-transparent inline-block transition-all';
+        return;
+      }
+
+      if (tone === 'green') {
+        card.className = 'bg-[#dcfce7]/40 rounded-2xl p-3 border border-[#15803d]/45 space-y-1.5 transition-all';
+        badge.className = 'inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#dcfce7] border border-[#15803d]/45 shrink-0 transition-all';
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-[#15803d] ring-2 ring-[#15803d]/30 inline-block transition-all';
+      } else {
+        card.className = 'bg-[#fee2e2]/45 rounded-2xl p-3 border border-[#dc2626]/45 space-y-1.5 transition-all';
+        badge.className = 'inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#fee2e2] border border-[#dc2626]/45 shrink-0 transition-all';
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-[#dc2626] ring-2 ring-[#dc2626]/30 inline-block transition-all';
+      }
+    }
+
+    function updateTwWaterDashboard() {
+      syncFlywheelAndBreadth();
+      const tw = state.twWater;
+
+      const biasEl = document.getElementById('tw-ma10m-bias-text');
+      const ma10dEl = document.getElementById('tw-ma10d-val');
+      const ma10wEl = document.getElementById('tw-ma10w-val');
+      const ma10mEl = document.getElementById('tw-ma10m-val');
+      const sign = tw.ma10mBiasPct >= 0 ? '+' : '';
+      if (biasEl) {
+        biasEl.innerHTML = `相對 10 月均線 <strong class="font-mono-num text-[#1C1C1A]">${sign}${Number(tw.ma10mBiasPct).toFixed(2)}%</strong>。冷、熱水判讀採 ±3% 乖離輔助。`;
+      }
+      if (ma10dEl) ma10dEl.textContent = `${Number(tw.ma10d).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · ${tw.ma10dDir}`;
+      if (ma10wEl) ma10wEl.textContent = `${Number(tw.ma10w).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · ${tw.ma10wDir}`;
+      if (ma10mEl) ma10mEl.textContent = `${Number(tw.ma10m).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · ${tw.ma10mDir}`;
+
+      const sig1 = tw.maState === 'all_down' || tw.maState === 'long_down';
+      const sig2 = Number(tw.belowMaPct) >= 35;
+      const sig3 = Number(tw.marginRatio) < 150 || Number(tw.otcMarginRatio) < 145;
+      const sig4 = Number(tw.vix) >= 30;
+      const sig5 = Number(tw.noWatchDays) >= 3;
+      const sig6 = Boolean(tw.govStabilization);
+
+      const activeCount = [sig1, sig2, sig3, sig4, sig5, sig6].filter(Boolean).length;
+
+      setSignalLamp(1, sig1, 'red');
+      setSignalLamp(2, sig2, 'red');
+      setSignalLamp(3, sig3, 'red');
+      setSignalLamp(4, sig4, 'red');
+      setSignalLamp(5, sig5, 'red');
+      setSignalLamp(6, sig6, 'green');
+
+      const maStateLabels = {
+        all_down: '三線同降、乖離達標 (冰水)',
+        long_down: '長均線下彎、破年線 (冷水)',
+        neutral: '均線糾結震盪 (溫水)',
+        long_up: '均線多頭排列 (熱水)',
+        all_up: '三線同升、正乖離過熱 (滾水)'
+      };
+      const maLbl = document.getElementById('tw-ma-state-label');
+      if (maLbl) maLbl.textContent = maStateLabels[tw.maState] || maStateLabels.long_down;
+
+      const belowBar = document.getElementById('tw-below-ma-bar');
+      const belowDisp = document.getElementById('tw-below-ma-display');
+      if (belowBar) belowBar.style.width = `${Math.min(100, Math.max(0, tw.belowMaPct))}%`;
+      if (belowDisp) belowDisp.textContent = `${tw.belowMaPct}%`;
+
+      const mDisp = document.getElementById('tw-margin-display');
+      const otcDisp = document.getElementById('tw-otc-margin-display');
+      if (mDisp) mDisp.textContent = `${Number(tw.marginRatio).toFixed(1)}%`;
+      if (otcDisp) otcDisp.textContent = `${Number(tw.otcMarginRatio).toFixed(1)}%`;
+
+      const vixBar = document.getElementById('tw-vix-bar');
+      const vixDisp = document.getElementById('tw-vix-display');
+      if (vixBar) vixBar.style.width = `${Math.min(100, Math.max(5, ((tw.vix - 10) / 50) * 100))}%`;
+      if (vixDisp) vixDisp.textContent = `${tw.vix}`;
+
+      const nwBar = document.getElementById('tw-no-watch-bar');
+      const nwDisp = document.getElementById('tw-no-watch-display');
+      if (nwBar) nwBar.style.width = `${Math.min(100, (tw.noWatchDays / 10) * 100)}%`;
+      if (nwDisp) nwDisp.textContent = `${tw.noWatchDays} 天`;
+
+      const govBtn = document.getElementById('btn-tw-stabilization');
+      const govTxt = document.getElementById('tw-gov-text');
+      const govPill = document.getElementById('tw-gov-pill');
+      if (govBtn && govTxt && govPill) {
+        if (sig6) {
+          govBtn.className = 'w-full py-1.5 px-2.5 rounded-xl font-bold text-[11.5px] bg-[#15803d] text-white transition text-left flex items-center justify-between cursor-pointer';
+          govTxt.textContent = '已啟動（護盤中）';
+          govPill.textContent = 'ON';
+          govPill.className = 'px-1.5 py-0.5 rounded bg-white text-[#15803d] text-[10px] font-extrabold';
+        } else {
+          govBtn.className = 'w-full py-1.5 px-2.5 rounded-xl font-bold text-[11.5px] bg-[#F6F5F0] text-[#4A4945] transition text-left flex items-center justify-between cursor-pointer';
+          govTxt.textContent = '未啟動（觀察中）';
+          govPill.textContent = 'OFF';
+          govPill.className = 'px-1.5 py-0.5 rounded bg-[#E5E3DC] text-[#4A4945] text-[10px]';
+        }
+      }
+
+      let zoneIndex = 1;
+      if (activeCount >= 3 || tw.maState === 'all_down') {
+        zoneIndex = 0;
+      } else if (activeCount >= 1 || tw.maState === 'long_down') {
+        zoneIndex = 1;
+      } else if (tw.maState === 'all_up') {
+        zoneIndex = 4;
+      } else if (tw.maState === 'long_up') {
+        zoneIndex = 3;
+      } else {
+        zoneIndex = 2;
+      }
+
+      const zoneMeta = [
+        {
+          shortTitle: '冰水區',
+          headlineColor: '#1d4ed8',
+          panelCls: 'lg:col-span-5 bg-[#dbeafe]/65 rounded-[22px] p-4 sm:p-5 border border-[#1d4ed8]/30 flex flex-col justify-between space-y-3.5 transition-colors duration-300',
+          countBadgeCls: 'px-2.5 py-0.5 rounded-full text-[11px] font-mono-num font-bold bg-white/90 text-[#1d4ed8] border border-[#1d4ed8]/25',
+          badge: '❄️ 冰水區（左側非常態）',
+          badgeCls: 'bg-[#1d4ed8] text-white',
+          advice: `目前亮起 ${activeCount} 格冰水訊號！市場進入左側非常態高期望值區間，可依三角形或菱形分批配置核心部位。`,
+          rhythm: tw.vix >= 40 ? '節奏：黑天鵝急殺（考驗信心）' : '節奏：左側醞釀分批期'
+        },
+        {
+          shortTitle: '冷水區',
+          headlineColor: '#0369a1',
+          panelCls: 'lg:col-span-5 bg-[#e0f2fe]/60 rounded-[22px] p-4 sm:p-5 border border-[#0369a1]/25 flex flex-col justify-between space-y-3.5 transition-colors duration-300',
+          countBadgeCls: 'px-2.5 py-0.5 rounded-full text-[11px] font-mono-num font-bold bg-white/90 text-[#0369a1] border border-[#0369a1]/25',
+          badge: '💧 醞釀降溫期',
+          badgeCls: 'bg-[#0369a1] text-white',
+          advice: `目前亮起 ${activeCount} 格訊號，市場內部開始降溫。建議保留現金耐心等待 3 格以上訊號集中出現，避免過早把子彈打光。`,
+          rhythm: '節奏：醞釀期（等待多重確認）'
+        },
+        {
+          shortTitle: '溫水區',
+          headlineColor: '#15803d',
+          panelCls: 'lg:col-span-5 bg-[#dcfce7]/55 rounded-[22px] p-4 sm:p-5 border border-[#15803d]/25 flex flex-col justify-between space-y-3.5 transition-colors duration-300',
+          countBadgeCls: 'px-2.5 py-0.5 rounded-full text-[11px] font-mono-num font-bold bg-white/90 text-[#15803d] border border-[#15803d]/25',
+          badge: '⚖️ 90% 常態震盪',
+          badgeCls: 'bg-[#15803d] text-white',
+          advice: `目前台股處於「溫水常態區」，僅亮 ${activeCount} 格訊號。無需強行預測轉折，維持現有核心部位並保留充足現金。`,
+          rhythm: '節奏：常態觀望'
+        },
+        {
+          shortTitle: '熱水區',
+          headlineColor: '#c2410c',
+          panelCls: 'lg:col-span-5 bg-[#ffedd5]/65 rounded-[22px] p-4 sm:p-5 border border-[#c2410c]/30 flex flex-col justify-between space-y-3.5 transition-colors duration-300',
+          countBadgeCls: 'px-2.5 py-0.5 rounded-full text-[11px] font-mono-num font-bold bg-white/90 text-[#c2410c] border border-[#c2410c]/25',
+          badge: '🌤️ 多頭延續期',
+          badgeCls: 'bg-[#c2410c] text-white',
+          advice: '均線多頭排列，市場氣氛偏暖。順勢持有既有部位即可，不再大幅追加左側抄底資金。',
+          rhythm: '節奏：順勢持有'
+        },
+        {
+          shortTitle: '滾水區',
+          headlineColor: '#b91c1c',
+          panelCls: 'lg:col-span-5 bg-[#fee2e2]/70 rounded-[22px] p-4 sm:p-5 border border-[#b91c1c]/35 flex flex-col justify-between space-y-3.5 transition-colors duration-300',
+          countBadgeCls: 'px-2.5 py-0.5 rounded-full text-[11px] font-mono-num font-bold bg-white/90 text-[#b91c1c] border border-[#b91c1c]/30',
+          badge: '🔥 右側非常態過熱',
+          badgeCls: 'bg-[#b91c1c] text-white',
+          advice: '三條均線全數上揚且正乖離過大，進入右側非常態滾水區。遵守比較利益原則，分批轉移獲利並回收現金。',
+          rhythm: '節奏：右側分批停利'
+        }
+      ][zoneIndex];
+
+      const tempPanel = document.getElementById('tw-market-temp-panel');
+      const zHeadline = document.getElementById('tw-zone-headline');
+      const zBadge = document.getElementById('tw-zone-badge');
+      const sCountBadge = document.getElementById('tw-signal-count-badge');
+      const adviceText = document.getElementById('tw-advice-text');
+      const rhythmBadge = document.getElementById('tw-rhythm-badge');
+
+      if (tempPanel) tempPanel.className = zoneMeta.panelCls;
+      if (zHeadline) {
+        zHeadline.textContent = zoneMeta.shortTitle;
+        zHeadline.style.color = zoneMeta.headlineColor;
+      }
+      if (zBadge) {
+        zBadge.textContent = zoneMeta.badge;
+        zBadge.className = `px-2.5 py-1 rounded-full text-[11px] font-bold transition-colors ${zoneMeta.badgeCls}`;
+      }
+      if (sCountBadge) {
+        sCountBadge.textContent = `冰水訊號 ${activeCount} / 6 格`;
+        sCountBadge.className = zoneMeta.countBadgeCls;
+      }
+      if (adviceText) adviceText.textContent = zoneMeta.advice;
+      if (rhythmBadge) rhythmBadge.textContent = zoneMeta.rhythm;
+
+      const zoneSegStyles = [
+        {
+          active: 'py-1.5 rounded-lg bg-[#1d4ed8] text-white border border-[#1d4ed8] ring-2 ring-[#1d4ed8]/30 shadow-xs transition-all',
+          inactive: 'py-1.5 rounded-lg bg-[#dbeafe] text-[#1d4ed8] border border-[#1d4ed8]/25 transition-all'
+        },
+        {
+          active: 'py-1.5 rounded-lg bg-[#0369a1] text-white border border-[#0369a1] ring-2 ring-[#0369a1]/30 shadow-xs transition-all',
+          inactive: 'py-1.5 rounded-lg bg-[#e0f2fe] text-[#0369a1] border border-[#0369a1]/25 transition-all'
+        },
+        {
+          active: 'py-1.5 rounded-lg bg-[#15803d] text-white border border-[#15803d] ring-2 ring-[#15803d]/30 shadow-xs transition-all',
+          inactive: 'py-1.5 rounded-lg bg-[#dcfce7] text-[#15803d] border border-[#15803d]/25 transition-all'
+        },
+        {
+          active: 'py-1.5 rounded-lg bg-[#c2410c] text-white border border-[#c2410c] ring-2 ring-[#c2410c]/30 shadow-xs transition-all',
+          inactive: 'py-1.5 rounded-lg bg-[#ffedd5] text-[#c2410c] border border-[#c2410c]/25 transition-all'
+        },
+        {
+          active: 'py-1.5 rounded-lg bg-[#b91c1c] text-white border border-[#b91c1c] ring-2 ring-[#b91c1c]/30 shadow-xs transition-all',
+          inactive: 'py-1.5 rounded-lg bg-[#fee2e2] text-[#b91c1c] border border-[#b91c1c]/25 transition-all'
+        }
+      ];
+      for (let i = 0; i < 5; i++) {
+        const segEl = document.getElementById(`zone-seg-${i}`);
+        if (segEl) segEl.className = i === zoneIndex ? zoneSegStyles[i].active : zoneSegStyles[i].inactive;
+      }
+    }
+
+    function updateDashboard(skipExposureInputSync = false) {
+      const totalEquity = Math.max(1, Number(state.totalEquity) || 1);
+      const totalExposure = calculateTotalExposure();
+      const leverage = totalExposure / totalEquity;
+      const theme = getZoneTheme(leverage);
+      const remainingCash = totalEquity - totalExposure;
+      const cashRatio = Math.max(0, Math.round((remainingCash / totalEquity) * 100));
+      const spOnePercent = Math.abs(totalExposure * 0.01);
+
+      if (els.leverageDisplay) {
+        els.leverageDisplay.textContent = leverage.toFixed(2);
+        els.leverageDisplay.style.color = theme.color;
+      }
+      if (els.leverageUnit) els.leverageUnit.style.color = theme.color;
+      if (els.statusBadge) {
+        els.statusBadge.textContent = theme.label;
+        els.statusBadge.style.backgroundColor = theme.color;
+      }
+      if (els.compassExpMini) {
+        els.compassExpMini.textContent = state.isPrivacyMasked ? '••••••' : `$${formatCurrency(totalExposure)}`;
+      }
+      if (els.cashRatioDisplay) {
+        els.cashRatioDisplay.textContent = `${cashRatio}%`;
+        els.cashRatioDisplay.style.color = theme.color;
+      }
+
+      const targetAngle = leverageToAngle(leverage);
+      const rotateDeg = targetAngle - 180;
+      if (els.needle) {
+        els.needle.style.transform = `rotate(${rotateDeg.toFixed(2)}deg)`;
+      }
+      if (els.needleHubRing) els.needleHubRing.setAttribute('stroke', theme.color);
+      if (els.needleCenterDot) els.needleCenterDot.setAttribute('fill', theme.color);
+      const stopTip = document.getElementById('needle-stop-tip');
+      const stopMid = document.getElementById('needle-stop-mid');
+      const stopBase = document.getElementById('needle-stop-base');
+      if (stopTip) stopTip.setAttribute('stop-color', theme.needleStops[0]);
+      if (stopMid) stopMid.setAttribute('stop-color', theme.needleStops[1]);
+      if (stopBase) stopBase.setAttribute('stop-color', theme.needleStops[2]);
+
+      if (els.activeArc) {
+        if (leverage <= 0.005) {
+          els.activeArc.setAttribute('d', '');
+        } else {
+          els.activeArc.setAttribute('d', describeArc(CX, CY, R, 180, targetAngle));
+          els.activeArc.setAttribute('stroke', theme.color);
+        }
+      }
+
+      if (!skipExposureInputSync && els.inputExposure) {
+        els.inputExposure.value = formatCurrency(totalExposure);
+      }
+      if (els.inputTotalEquity && document.activeElement !== els.inputTotalEquity) {
+        els.inputTotalEquity.value = formatCurrency(totalEquity);
+      }
+
+      if (state.isPrivacyMasked) {
+        els.inputExposure?.classList.add('hidden');
+        els.exposureMasked?.classList.remove('hidden');
+        els.inputTotalEquity?.classList.add('hidden');
+        els.equityMasked?.classList.remove('hidden');
+        if (els.spSensitivity) els.spSensitivity.textContent = '± ••••';
+        if (els.remainingCash) els.remainingCash.textContent = '••••••';
+      } else {
+        els.inputExposure?.classList.remove('hidden');
+        els.exposureMasked?.classList.add('hidden');
+        els.inputTotalEquity?.classList.remove('hidden');
+        els.equityMasked?.classList.add('hidden');
+        if (els.spSensitivity) els.spSensitivity.textContent = `± $${formatCurrency(spOnePercent)}`;
+        if (els.remainingCash) {
+          els.remainingCash.textContent = remainingCash >= 0
+            ? `$${formatCurrency(remainingCash)}`
+            : `-$${formatCurrency(Math.abs(remainingCash))}`;
+          els.remainingCash.className = `font-mono-num text-[15px] font-bold ${remainingCash >= 0 ? 'text-[#1F3A3D]' : 'text-[#B83A2D]'}`;
+        }
+      }
+
+      updateFastSlowPanel(null, leverage);
+      updateTwWaterDashboard();
+      persistUserState();
+    }
+
+    function updatePositionCardsMetrics() {
+      const totalExposure = calculateTotalExposure();
+      state.positions.forEach(pos => {
+        const mv = getPositionMarketValue(pos);
+        const exp = getPositionExposure(pos);
+        const weight = totalExposure > 0 ? Math.round((exp / totalExposure) * 100) : 0;
+
+        const mvEl = document.getElementById(`pos-mv-${pos.id}`);
+        const expEl = document.getElementById(`pos-exp-${pos.id}`);
+        const weightEl = document.getElementById(`pos-weight-${pos.id}`);
+        if (mvEl) mvEl.textContent = state.isPrivacyMasked ? '••••••' : `$${formatCurrency(mv)}`;
+        if (expEl) expEl.textContent = state.isPrivacyMasked ? '••••••' : `$${formatCurrency(exp)}`;
+        if (weightEl) weightEl.textContent = `權重 ${weight}%`;
+      });
+    }
+
+    function renderPositionsList() {
+      const container = els.positionsContainer;
+      if (!container) return;
+
+      if (state.positions.length === 0) {
+        container.innerHTML = `
+          <div class="bg-[#F6F5F0] rounded-2xl p-6 text-center border border-dashed border-[#DCD9D0] space-y-1.5">
+            <p class="text-[13px] font-semibold text-[#4A4945]">目前尚無持有部位（100% 現金防守中）</p>
+            <p class="text-[11px] text-[#6B6A65]">可點擊上方快捷加入按鈕或右上角「+ 新增部位」</p>
+          </div>
+        `;
+        return;
+      }
+
+      const groups = {};
+      state.positions.forEach(p => {
+        const g = p.group || '其他配置';
+        if (!groups[g]) groups[g] = [];
+        groups[g].push(p);
+      });
+
+      const totalExposure = calculateTotalExposure();
+
+      container.innerHTML = Object.entries(groups).map(([groupName, items]) => {
+        const groupExp = items.reduce((s, p) => s + getPositionExposure(p), 0);
+        const cardsHtml = items.map(pos => {
+          const mv = getPositionMarketValue(pos);
+          const exp = getPositionExposure(pos);
+          const weight = totalExposure > 0 ? Math.round((exp / totalExposure) * 100) : 0;
+          const isShares = pos.inputMode === 'shares';
+
+          return `
+            <div class="bg-[#F6F5F0] rounded-[20px] p-4 border border-[#E5E3DC] space-y-3" data-pos-id="${pos.id}">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="font-mono-num font-bold text-[15px] text-[#1C1C1A]">${pos.symbol}</span>
+                  <span class="px-2 py-0.5 rounded-md bg-[#1F3A3D]/12 text-[#1F3A3D] font-mono-num font-bold text-[11px]">${pos.leverage}x</span>
+                  <span id="pos-weight-${pos.id}" class="text-[11px] font-semibold text-[#6B6A65]">權重 ${weight}%</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" data-action="toggle-mode" data-id="${pos.id}" class="px-2 py-1 rounded-lg bg-white text-[#4A4945] hover:text-[#1F3A3D] border border-[#DCD9D0] text-[11px] font-semibold transition cursor-pointer">
+                    ${isShares ? '切至市值' : '切至股數'}
+                  </button>
+                  <button type="button" data-action="delete" data-id="${pos.id}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#B83A2D]/10 hover:bg-[#B83A2D]/15 text-[#B83A2D] border border-[#B83A2D]/25 text-[11px] font-bold transition cursor-pointer">
+                    <span>刪除</span>
+                  </button>
+                </div>
+              </div>
+
+              ${isShares ? `
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div class="bg-white rounded-xl px-3 py-2 border border-[#E5E3DC]">
+                    <label class="block text-[10px] text-[#6B6A65] font-semibold">持有股數</label>
+                    <input type="number" step="any" min="0" data-field="shares" data-id="${pos.id}" value="${pos.shares}" class="pos-input font-mono-num font-bold text-[14px] text-[#1C1C1A] w-full bg-transparent focus:outline-none" />
+                  </div>
+                  <div class="bg-white rounded-xl px-3 py-2 border border-[#E5E3DC]">
+                    <label class="block text-[10px] text-[#6B6A65] font-semibold">現價 ($)</label>
+                    <input type="number" step="any" min="0" data-field="price" data-id="${pos.id}" value="${pos.price}" class="pos-input font-mono-num font-bold text-[14px] text-[#1C1C1A] w-full bg-transparent focus:outline-none" />
+                  </div>
+                </div>
+              ` : `
+                <div class="bg-white rounded-xl px-3 py-2 border border-[#E5E3DC]">
+                  <label class="block text-[10px] text-[#6B6A65] font-semibold">持有市值 ($)</label>
+                  <input type="number" step="any" min="0" data-field="manualAmount" data-id="${pos.id}" value="${Math.round(pos.manualAmount)}" class="pos-input font-mono-num font-bold text-[14px] text-[#1C1C1A] w-full bg-transparent focus:outline-none" />
+                </div>
+              `}
+
+              <div class="flex items-center justify-between text-[11px] pt-0.5 text-[#6B6A65]">
+                <span>現值：<strong id="pos-mv-${pos.id}" class="font-mono-num text-[#1C1C1A]">${state.isPrivacyMasked ? '••••••' : `$${formatCurrency(mv)}`}</strong></span>
+                <span>等效曝險：<strong id="pos-exp-${pos.id}" class="font-mono-num text-[#1F3A3D]">${state.isPrivacyMasked ? '••••••' : `$${formatCurrency(exp)}`}</strong></span>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between px-1 text-[12px]">
+              <span class="font-bold text-[#4A4945]">${groupName}</span>
+              <span class="font-mono-num text-[#6B6A65]">群組曝險 ${state.isPrivacyMasked ? '••••••' : `$${formatCurrency(groupExp)}`}</span>
+            </div>
+            <div class="space-y-2.5">${cardsHtml}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function normalizeYahooSymbol(sym) {
+      const s = String(sym || '').trim().toUpperCase();
+      if (/^\d{4,6}[A-Z]?$/.test(s)) return `${s}.TW`;
+      return s;
+    }
+
+    async function fetchSingleQuote(symbol) {
+      const ySym = normalizeYahooSymbol(symbol);
+      const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ySym)}?interval=1d&range=5d`;
+      try {
+        const res = await fetch(`https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`);
+        if (!res.ok) return null;
+        const json = await res.json();
+        const meta = json?.chart?.result?.[0]?.meta;
+        const price = meta?.regularMarketPrice || meta?.previousClose;
+        return typeof price === 'number' && !isNaN(price) ? price : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    async function syncLiveQuotes(showNotice = false) {
+      if (state.positions.length === 0) return;
+      const icon = document.getElementById('icon-refresh-quotes');
+      icon?.classList.add('animate-spin');
+
+      let updatedCount = 0;
+      await Promise.all(
+        state.positions.map(async pos => {
+          const livePrice = await fetchSingleQuote(pos.symbol);
+          if (livePrice && livePrice > 0) {
+            pos.price = Number(livePrice.toFixed(2));
+            if (pos.inputMode === 'amount') {
+              pos.manualAmount = (Number(pos.shares) || 1) * pos.price;
+            }
+            updatedCount++;
+          }
+        })
+      );
+
+      icon?.classList.remove('animate-spin');
+      const now = new Date();
+      const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+      if (els.quoteLastUpdated) {
+        els.quoteLastUpdated.textContent = updatedCount > 0 ? `已同步 ${timeStr}` : `參考價 ${timeStr}`;
+      }
+      if (els.sessionBadge) {
+        els.sessionBadge.textContent = updatedCount > 0 ? '即時報價已連線' : '盤後參考價';
+        els.sessionBadge.className = updatedCount > 0
+          ? 'px-2 py-0.5 text-[11px] font-semibold bg-[#3B7A75]/15 text-[#3B7A75] rounded-md whitespace-nowrap shrink-0'
+          : 'px-2 py-0.5 text-[11px] font-semibold bg-[#C86D3B]/15 text-[#C86D3B] rounded-md whitespace-nowrap shrink-0';
+      }
+
+      renderPositionsList();
+      updateDashboard();
+      if (showNotice) {
+        showToast(updatedCount > 0 ? `已更新 ${updatedCount} 檔標的最新報價` : '目前維持最新盤後參考價');
+      }
+    }
+
+    function startLiveQuotePolling() {
+      clearInterval(liveSyncTimer);
+      if (state.isLiveSync) {
+        liveSyncTimer = setInterval(() => {
+          if (state.isLiveSync) syncLiveQuotes(false);
+        }, 15000);
+      }
+    }
+
+    function generateFallbackTaiexSeries() {
+      const anchors = [
+        { date: '2026-01-02', close: 29450.00 },
+        { date: '2026-01-15', close: 31280.40 },
+        { date: '2026-01-29', close: 32840.15 },
+        { date: '2026-02-11', close: 33920.60 },
+        { date: '2026-02-26', close: 35414.49 },
+        { date: '2026-03-13', close: 36180.25 },
+        { date: '2026-03-27', close: 37450.80 },
+        { date: '2026-04-15', close: 38910.40 },
+        { date: '2026-04-30', close: 39680.12 },
+        { date: '2026-05-15', close: 41240.75 },
+        { date: '2026-05-29', close: 42310.90 },
+        { date: '2026-06-15', close: 43190.50 },
+        { date: '2026-06-30', close: 44580.30 },
+        { date: '2026-07-15', close: 45890.60 },
+        { date: '2026-07-31', close: 46720.15 },
+        { date: '2026-08-14', close: 47410.80 },
+        { date: '2026-08-31', close: 46890.40 },
+        { date: '2026-09-15', close: 48320.90 },
+        { date: '2026-09-25', close: 49110.20 },
+        { date: '2026-10-06', close: 49822.55 },
+        { date: '2026-10-14', close: 48450.30 },
+        { date: '2026-10-22', close: 47310.60 },
+        { date: '2026-10-30', close: 45920.40 },
+        { date: '2026-11-02', close: 44920.00 },
+        { date: '2026-11-05', close: 41850.20 },
+        { date: '2026-11-06', close: 37837.05 },
+        { date: '2026-11-09', close: 39797.11 },
+        { date: '2026-11-10', close: 42680.45 },
+        { date: '2026-11-11', close: 44257.15 },
+        { date: '2026-11-12', close: 43091.87 },
+        { date: '2026-11-16', close: 41620.50 },
+        { date: '2026-11-18', close: 39840.20 },
+        { date: '2026-11-19', close: 38426.15 },
+        { date: '2026-11-20', close: 36033.29 },
+        { date: '2026-11-23', close: 37650.80 },
+        { date: '2026-11-25', close: 38195.43 },
+        { date: '2026-11-27', close: 39640.10 },
+        { date: '2026-11-30', close: 40580.75 },
+        { date: '2026-12-01', close: 41120.40 },
+        { date: '2026-12-02', close: 41251.20 },
+        { date: '2026-12-03', close: 42043.09 },
+        { date: '2026-12-04', close: 40963.46 },
+        { date: '2026-12-07', close: 38886.28 },
+        { date: '2026-12-08', close: 38976.81 }
+      ];
+      return buildInterpolatedTradingSeries(anchors, 90.53);
+    }
+
+    function generateFallbackSpxSeries() {
+      const anchors = [
+        { date: '2026-01-02', close: 6858.47 },
+        { date: '2026-01-09', close: 6966.28 },
+        { date: '2026-01-16', close: 6940.01 },
+        { date: '2026-01-23', close: 6915.61 },
+        { date: '2026-01-30', close: 6939.03 },
+        { date: '2026-02-06', close: 6932.30 },
+        { date: '2026-02-13', close: 6836.17 },
+        { date: '2026-02-23', close: 6837.75 },
+        { date: '2026-02-27', close: 6878.88 },
+        { date: '2026-03-06', close: 6740.02 },
+        { date: '2026-03-13', close: 6632.19 },
+        { date: '2026-03-20', close: 6506.48 },
+        { date: '2026-03-27', close: 6368.85 },
+        { date: '2026-03-30', close: 6343.72 },
+        { date: '2026-04-02', close: 6582.69 },
+        { date: '2026-04-10', close: 6816.89 },
+        { date: '2026-04-15', close: 7022.95 },
+        { date: '2026-04-17', close: 7126.06 },
+        { date: '2026-04-24', close: 7165.08 },
+        { date: '2026-05-01', close: 7230.12 },
+        { date: '2026-05-07', close: 7337.11 },
+        { date: '2026-05-14', close: 7501.24 },
+        { date: '2026-05-21', close: 7445.72 },
+        { date: '2026-05-29', close: 7580.06 },
+        { date: '2026-06-05', close: 7383.74 },
+        { date: '2026-06-11', close: 7394.30 },
+        { date: '2026-06-18', close: 7500.58 },
+        { date: '2026-06-26', close: 7354.02 },
+        { date: '2026-06-30', close: 7499.36 },
+        { date: '2026-07-06', close: 7537.43 },
+        { date: '2026-07-10', close: 7575.39 },
+        { date: '2026-07-17', close: 7457.69 },
+        { date: '2026-07-24', close: 7411.98 },
+        { date: '2026-07-31', close: 7489.72 },
+        { date: '2026-08-07', close: 7757.64 },
+        { date: '2026-08-13', close: 7798.99 },
+        { date: '2026-08-20', close: 7641.16 },
+        { date: '2026-08-27', close: 7730.99 },
+        { date: '2026-09-03', close: 7747.71 },
+        { date: '2026-09-11', close: 7656.98 },
+        { date: '2026-09-17', close: 7637.76 },
+        { date: '2026-09-24', close: 7704.13 },
+        { date: '2026-10-01', close: 7666.45 },
+        { date: '2026-10-06', close: 7818.93 },
+        { date: '2026-10-08', close: 7765.36 },
+        { date: '2026-10-15', close: 7744.06 },
+        { date: '2026-10-21', close: 7757.17 },
+        { date: '2026-10-28', close: 7743.98 },
+        { date: '2026-11-04', close: 7688.62 },
+        { date: '2026-11-09', close: 7549.94 },
+        { date: '2026-11-10', close: 7520.93 },
+        { date: '2026-11-11', close: 7619.38 },
+        { date: '2026-11-12', close: 7592.40 },
+        { date: '2026-11-13', close: 7561.67 },
+        { date: '2026-11-16', close: 7416.59 },
+        { date: '2026-11-17', close: 7340.53 },
+        { date: '2026-11-18', close: 7323.63 },
+        { date: '2026-11-19', close: 7175.83 },
+        { date: '2026-11-20', close: 6910.39 },
+        { date: '2026-11-23', close: 7237.17 },
+        { date: '2026-11-24', close: 7201.09 },
+        { date: '2026-11-25', close: 7182.78 },
+        { date: '2026-11-27', close: 7297.49 },
+        { date: '2026-11-30', close: 7344.73 },
+        { date: '2026-12-01', close: 7404.20 },
+        { date: '2026-12-02', close: 7401.26 },
+        { date: '2026-12-03', close: 7405.98 },
+        { date: '2026-12-04', close: 7297.07 },
+        { date: '2026-12-07', close: 7222.54 },
+        { date: '2026-12-08', close: 7232.81 }
+      ];
+      return buildInterpolatedTradingSeries(anchors, 10.27);
+    }
+
+    function buildInterpolatedTradingSeries(anchors, finalChg) {
+      const points = [];
+      for (let a = 0; a < anchors.length - 1; a++) {
+        const cur = anchors[a];
+        const next = anchors[a + 1];
+        const d1 = new Date(cur.date + 'T00:00:00');
+        const d2 = new Date(next.date + 'T00:00:00');
+        const tradingDays = [];
+        const cursor = new Date(d1);
+        while (cursor < d2) {
+          const day = cursor.getDay();
+          if (day !== 0 && day !== 6) {
+            tradingDays.push(new Date(cursor));
+          }
+          cursor.setDate(cursor.getDate() + 1);
+        }
+        const steps = Math.max(1, tradingDays.length);
+        for (let s = 0; s < steps; s++) {
+          const dt = tradingDays[s] || d1;
+          const t = s / steps;
+          const baseVal = cur.close + (next.close - cur.close) * t;
+          const jitter = s === 0 ? 0 : Math.sin(a * 3.1 + s * 1.7) * Math.abs(next.close - cur.close) * 0.08;
+          const close = Number((baseVal + jitter).toFixed(2));
+          const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+          const md = `${String(dt.getMonth() + 1).padStart(2, '0')}/${String(dt.getDate()).padStart(2, '0')}`;
+          const prev = points.length > 0 ? points[points.length - 1].close : close;
+          points.push({ date: iso, md, close, chg: Number((close - prev).toFixed(2)), volume: 3400000 });
+        }
+      }
+      const lastAnchor = anchors[anchors.length - 1];
+      const lastDt = new Date(lastAnchor.date + 'T00:00:00');
+      const lastIso = `${lastDt.getFullYear()}-${String(lastDt.getMonth() + 1).padStart(2, '0')}-${String(lastDt.getDate()).padStart(2, '0')}`;
+      const lastMd = `${String(lastDt.getMonth() + 1).padStart(2, '0')}/${String(lastDt.getDate()).padStart(2, '0')}`;
+      points.push({
+        date: lastIso,
+        md: lastMd,
+        close: lastAnchor.close,
+        chg: finalChg,
+        volume: 3510000
+      });
+      return points;
+    }
+
+    function calcSMA(values, period) {
+      if (!Array.isArray(values) || !Number.isInteger(period) || period <= 0) {
+        return null;
+      }
+      const validValues = values.map(Number).filter(n => Number.isFinite(n));
+      if (validValues.length < period) return null;
+
+      const slice = validValues.slice(-period);
+      const sum = slice.reduce((acc, v) => acc + v, 0);
+      return sum / period;
+    }
+
+    function calcMAWithSlope(values, period = 10) {
+      const validValues = Array.isArray(values)
+        ? values.map(Number).filter(n => Number.isFinite(n))
+        : [];
+
+      if (validValues.length < period) {
+        return { value: null, prevValue: null, dir: '--', isUp: null };
+      }
+
+      const currentMA = calcSMA(validValues, period);
+      const prevMA = validValues.length > period
+        ? calcSMA(validValues.slice(0, -1), period)
+        : null;
+
+      if (currentMA === null) {
+        return { value: null, prevValue: null, dir: '--', isUp: null };
+      }
+
+      if (prevMA === null) {
+        return { value: currentMA, prevValue: null, dir: '持平', isUp: null };
+      }
+
+      const diff = currentMA - prevMA;
+      const epsilon = 1e-6;
+
+      if (diff > epsilon) {
+        return { value: currentMA, prevValue: prevMA, dir: '向上', isUp: true };
+      }
+      if (diff < -epsilon) {
+        return { value: currentMA, prevValue: prevMA, dir: '向下', isUp: false };
+      }
+      return { value: currentMA, prevValue: prevMA, dir: '持平', isUp: null };
+    }
+
+    function formatMAStatus(maInfo) {
+      if (!maInfo || maInfo.value == null || Number.isNaN(maInfo.value)) {
+        return '-- · --';
+      }
+      const formatted = maInfo.value.toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+      return `${formatted} · ${maInfo.dir || '--'}`;
+    }
+
+    function buildSeriesFromDailyRecords(dailyRecords) {
+      const sorted = [...(dailyRecords || [])]
+        .map(item => ({
+          date: new Date(item.date),
+          close: Number(item.close)
+        }))
+        .filter(item => !Number.isNaN(item.date.getTime()) && Number.isFinite(item.close))
+        .sort((a, b) => a.date - b.date);
+
+      const dailyCloses = sorted.map(d => d.close);
+      const weekMap = new Map();
+      const monthMap = new Map();
+
+      for (const rec of sorted) {
+        const d = rec.date;
+        const dayOfWeek = (d.getDay() + 6) % 7;
+        const monday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - dayOfWeek);
+        const weekKey = `${monday.getFullYear()}-${monday.getMonth() + 1}-${monday.getDate()}`;
+        weekMap.set(weekKey, rec.close);
+
+        const monthKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        monthMap.set(monthKey, rec.close);
+      }
+
+      return {
+        dailyCloses,
+        weeklyCloses: Array.from(weekMap.values()),
+        monthlyCloses: Array.from(monthMap.values())
+      };
+    }
+
+    function updateThreeMovingAverages(input) {
+      let dailyCloses = [];
+      let weeklyCloses = [];
+      let monthlyCloses = [];
+
+      if (Array.isArray(input)) {
+        const built = buildSeriesFromDailyRecords(input);
+        dailyCloses = built.dailyCloses;
+        weeklyCloses = built.weeklyCloses;
+        monthlyCloses = built.monthlyCloses;
+      } else if (input && typeof input === 'object') {
+        dailyCloses = input.dailyCloses || [];
+        weeklyCloses = input.weeklyCloses || [];
+        monthlyCloses = input.monthlyCloses || [];
+      }
+
+      const ma10d = calcMAWithSlope(dailyCloses, 10);
+      const ma10w = calcMAWithSlope(weeklyCloses, 10);
+      const ma10m = calcMAWithSlope(monthlyCloses, 10);
+
+      if (ma10d.value !== null) {
+        state.twWater.ma10d = Number(ma10d.value.toFixed(2));
+        state.twWater.ma10dDir = ma10d.dir;
+      }
+      if (ma10w.value !== null) {
+        state.twWater.ma10w = Number(ma10w.value.toFixed(2));
+        state.twWater.ma10wDir = ma10w.dir;
+      }
+      if (ma10m.value !== null) {
+        state.twWater.ma10m = Number(ma10m.value.toFixed(2));
+        state.twWater.ma10mDir = ma10m.dir;
+      }
+
+      const el10d = document.getElementById('tw-ma10d-val') || document.getElementById('tw-ma-10d');
+      const el10w = document.getElementById('tw-ma10w-val') || document.getElementById('tw-ma-10w');
+      const el10m = document.getElementById('tw-ma10m-val') || document.getElementById('tw-ma-10m');
+
+      if (el10d) el10d.textContent = formatMAStatus(ma10d);
+      if (el10w) el10w.textContent = formatMAStatus(ma10w);
+      if (el10m) el10m.textContent = formatMAStatus(ma10m);
+
+      return { ma10d, ma10w, ma10m };
+    }
+
+    function renderTaiexChart() {
+      const tw = state.twWater;
+      const isSpx = tw.chartIndex === 'SPX';
+      const allSeries = isSpx
+        ? (Array.isArray(tw.spxChartSeries) && tw.spxChartSeries.length > 5 ? tw.spxChartSeries : generateFallbackSpxSeries())
+        : (Array.isArray(tw.chartSeries) && tw.chartSeries.length > 5 ? tw.chartSeries : generateFallbackTaiexSeries());
+
+      const sliceMap = { '1W': 6, '1M': 22, '3M': 65, 'ALL': allSeries.length };
+      const count = Math.min(allSeries.length, sliceMap[tw.chartRange] || allSeries.length);
+      const data = allSeries.slice(-count);
+      if (data.length < 2) return;
+
+      const lastItem = data[data.length - 1];
+      const prevItem = data[data.length - 2] || lastItem;
+      const recent20 = allSeries.slice(-20);
+      const peak20 = recent20.length > 0 ? Math.max(...recent20.map(d => d.close)) : lastItem.close;
+      const drawdown20Pct = peak20 > 0 ? ((lastItem.close - peak20) / peak20) * 100 : 0;
+      if (!isSpx) {
+        tw.drawdown20dPct = drawdown20Pct;
+      }
+      const ddEl = document.getElementById('tw-drawdown-20d');
+      if (ddEl) {
+        ddEl.textContent = `${drawdown20Pct >= 0 ? '0.00' : drawdown20Pct.toFixed(2)}%`;
+      }
+
+      const headerPriceEl = document.getElementById('tw-taiex-price');
+      const headerChgEl = document.getElementById('tw-taiex-chg');
+      if (headerPriceEl) {
+        headerPriceEl.textContent = lastItem.close.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      }
+      if (headerChgEl) {
+        const chgPts = lastItem.chg;
+        const chgPct = prevItem.close > 0 ? (chgPts / prevItem.close) * 100 : 0;
+        const sign = chgPts >= 0 ? '+' : '';
+        headerChgEl.textContent = `${sign}${chgPts.toFixed(2)} (${sign}${chgPct.toFixed(2)}%)`;
+        const isUp = chgPts >= 0;
+        const upColor = isSpx ? 'text-[#3B7A75]' : 'text-[#B83A2D]';
+        const dnColor = isSpx ? 'text-[#B83A2D]' : 'text-[#3B7A75]';
+        headerChgEl.className = `font-mono-num text-[11px] font-bold ${isUp ? upColor : dnColor}`;
+      }
+
+      const closes = data.map(d => d.close);
+      const rawMin = Math.min(...closes);
+      const rawMax = Math.max(...closes);
+      const pad = Math.max(isSpx ? 15 : 50, (rawMax - rawMin) * 0.08);
+      const minY = rawMin - pad;
+      const maxY = rawMax + pad;
+
+      const leftX = 54;
+      const rightX = 508;
+      const topY = 16;
+      const bottomY = 176;
+      const width = rightX - leftX;
+      const height = bottomY - topY;
+
+      const getX = idx => leftX + (idx / (data.length - 1)) * width;
+      const getY = val => bottomY - ((val - minY) / (maxY - minY || 1)) * height;
+
+      const gridEl = document.getElementById('taiex-chart-grid');
+      if (gridEl) {
+        const steps = 4;
+        let gHtml = '';
+        for (let s = 0; s <= steps; s++) {
+          const val = minY + ((maxY - minY) * s) / steps;
+          const y = getY(val);
+          gHtml += `
+            <line x1="${leftX}" y1="${y.toFixed(1)}" x2="${rightX}" y2="${y.toFixed(1)}" stroke="#E5E3DC" stroke-width="1" />
+            <text x="${leftX - 8}" y="${y.toFixed(1)}" fill="#6B6A65" font-size="10" font-family="Inter, Noto Sans TC, sans-serif" text-anchor="end" dominant-baseline="middle">${Math.round(val).toLocaleString('en-US')}</text>
+          `;
+        }
+        gridEl.innerHTML = gHtml;
+      }
+
+      const coords = data.map((d, idx) => ({ x: getX(idx), y: getY(d.close), item: d }));
+      const linePath = coords.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+      const areaPath = `${linePath} L ${coords[coords.length - 1].x.toFixed(1)} ${bottomY} L ${coords[0].x.toFixed(1)} ${bottomY} Z`;
+
+      document.getElementById('taiex-chart-line')?.setAttribute('d', linePath);
+      document.getElementById('taiex-chart-area')?.setAttribute('d', areaPath);
+
+      const endCoord = coords[coords.length - 1];
+      const endDot = document.getElementById('taiex-end-dot');
+      if (endDot && endCoord) {
+        endDot.setAttribute('cx', endCoord.x.toFixed(1));
+        endDot.setAttribute('cy', endCoord.y.toFixed(1));
+      }
+
+      const xLabelsEl = document.getElementById('taiex-chart-xlabels');
+      if (xLabelsEl) {
+        const labelIndices = [0, Math.floor((coords.length - 1) / 2), coords.length - 1];
+        const uniqueIndices = [...new Set(labelIndices)];
+        xLabelsEl.innerHTML = uniqueIndices.map((idx, posIdx) => {
+          const c = coords[idx];
+          const anchor = posIdx === 0 ? 'start' : (posIdx === uniqueIndices.length - 1 ? 'end' : 'middle');
+          return `<text x="${c.x.toFixed(1)}" y="194" fill="#6B6A65" font-size="10" font-family="Inter, Noto Sans TC, sans-serif" text-anchor="${anchor}">${c.item.md}</text>`;
+        }).join('');
+      }
+
+      const hoverInfoEl = document.getElementById('tw-chart-hover-info');
+      const updateHoverDisplay = (item) => {
+        if (!hoverInfoEl || !item) return;
+        const sign = item.chg >= 0 ? '+' : '';
+        hoverInfoEl.textContent = `${item.date} | ${item.close.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} 點 | ${sign}${item.chg.toFixed(2)} 點`;
+      };
+      updateHoverDisplay(lastItem);
+
+      const svgEl = document.getElementById('taiex-chart-svg');
+      const hoverLine = document.getElementById('taiex-hover-line');
+      const hoverDot = document.getElementById('taiex-hover-dot');
+      if (svgEl && hoverLine && hoverDot) {
+        const handlePointerMove = (clientX) => {
+          const rect = svgEl.getBoundingClientRect();
+          if (!rect.width) return;
+          const relX = ((clientX - rect.left) / rect.width) * 520;
+          let nearest = coords[0];
+          let minDist = Infinity;
+          for (const c of coords) {
+            const dist = Math.abs(c.x - relX);
+            if (dist < minDist) {
+              minDist = dist;
+              nearest = c;
+            }
+          }
+          if (nearest) {
+            hoverLine.setAttribute('x1', nearest.x.toFixed(1));
+            hoverLine.setAttribute('x2', nearest.x.toFixed(1));
+            hoverLine.classList.remove('hidden');
+            hoverDot.setAttribute('cx', nearest.x.toFixed(1));
+            hoverDot.setAttribute('cy', nearest.y.toFixed(1));
+            hoverDot.classList.remove('hidden');
+            updateHoverDisplay(nearest.item);
+          }
+        };
+
+        const hideHover = () => {
+          hoverLine.classList.add('hidden');
+          hoverDot.classList.add('hidden');
+          updateHoverDisplay(lastItem);
+        };
+
+        svgEl.onmousemove = (e) => handlePointerMove(e.clientX);
+        svgEl.onmouseleave = hideHover;
+        svgEl.ontouchmove = (e) => {
+          if (e.touches && e.touches[0]) {
+            handlePointerMove(e.touches[0].clientX);
+          }
+        };
+        svgEl.ontouchend = hideHover;
+      }
+    }
+
+    async function fetchTaiwanAfterHoursData(forceFullRefresh = false) {
+      const tsEl = document.getElementById('tw-afterhours-timestamp');
+      const srcBadgeEl = document.getElementById('tw-data-source-badge');
+      const spxBadgeEl = document.getElementById('spx-source-badge');
+      const fsDateEl = document.getElementById('fast-slow-meta');
+      const refreshBtn = document.getElementById('btn-refresh-tw-afterhours');
+      if (refreshBtn) {
+        refreshBtn.disabled = true;
+        refreshBtn.textContent = '更新中...';
+        refreshBtn.classList.add('opacity-60');
+      }
+      if (tsEl) tsEl.textContent = '正在快速同步 TWSE / FRED 官方資料...';
+      if (fsDateEl) fsDateEl.textContent = '快慢線同步中...';
+
+      const CACHE_KEY = 'index_compass_twse_spx_cache_v1';
+      let cachedPayload = null;
+      try {
+        const rawCache = localStorage.getItem(CACHE_KEY);
+        if (rawCache) cachedPayload = JSON.parse(rawCache);
+      } catch (_) {}
+
+      if (!forceFullRefresh && cachedPayload?.taiexSeries?.length > 15) {
+        state.twWater.chartSeries = cachedPayload.taiexSeries;
+        if (cachedPayload.spxSeries?.length > 15) {
+          state.twWater.spxChartSeries = cachedPayload.spxSeries;
+        }
+        renderTaiexChart();
+      }
+
+      function parseRocDate(rocStr) {
+        const parts = String(rocStr || '').trim().split('/');
+        if (parts.length !== 3) return null;
+        const year = Number(parts[0]) + 1911;
+        const month = String(parts[1]).padStart(2, '0');
+        const day = String(parts[2]).padStart(2, '0');
+        if (isNaN(year)) return null;
+        return { iso: `${year}-${month}-${day}`, md: `${month}/${day}` };
+      }
+
+      function getRecentTwseMonthDates(monthCount = 12) {
+        const list = [];
+        const now = new Date();
+        for (let i = monthCount - 1; i >= 0; i--) {
+          const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+          const y = d.getFullYear();
+          const m = String(d.getMonth() + 1).padStart(2, '0');
+          list.push(`${y}${m}01`);
+        }
+        return list;
+      }
+
+      async function fetchWithTimeout(url, timeoutMs = 3500) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+          const res = await fetch(url, { signal: controller.signal });
+          clearTimeout(timer);
+          return res;
+        } catch (err) {
+          clearTimeout(timer);
+          throw err;
+        }
+      }
+
+      let preferredProxyMode = 'direct';
+      function buildProxyUrls(targetUrl) {
+        const map = {
+          direct: targetUrl,
+          corsproxy: `https://corsproxy.io/?${encodeURIComponent(targetUrl)}`,
+          allorigins: `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`
+        };
+        const order = [preferredProxyMode, 'direct', 'corsproxy', 'allorigins'].filter(
+          (v, idx, arr) => arr.indexOf(v) === idx
+        );
+        return order.map(mode => ({ mode, url: map[mode] }));
+      }
+
+      async function fetchJsonWithCorsFallback(targetUrl) {
+        for (const item of buildProxyUrls(targetUrl)) {
+          try {
+            const res = await fetchWithTimeout(item.url, 3500);
+            if (res.ok) {
+              const json = await res.json();
+              if (json) {
+                preferredProxyMode = item.mode;
+                return json;
+              }
+            }
+          } catch (_) {}
+        }
+        return null;
+      }
+
+      async function fetchTextWithCorsFallback(targetUrl) {
+        for (const item of buildProxyUrls(targetUrl)) {
+          try {
+            const res = await fetchWithTimeout(item.url, 3500);
+            if (res.ok) {
+              const txt = await res.text();
+              if (txt && txt.length > 80) {
+                preferredProxyMode = item.mode;
+                return txt;
+              }
+            }
+          } catch (_) {}
+        }
+        return null;
+      }
+
+      async function fetchOfficialTwseHistory() {
+        const hasValidCache = !forceFullRefresh && Array.isArray(cachedPayload?.taiexSeries) && cachedPayload.taiexSeries.length >= 180;
+        const monthDates = getRecentTwseMonthDates(hasValidCache ? 2 : 12);
+        const monthlyPayloads = await Promise.all(
+          monthDates.map(dtStr =>
+            fetchJsonWithCorsFallback(`https://www.twse.com.tw/rwd/zh/afterTrading/FMTQIK?date=${dtStr}&response=json`)
+          )
+        );
+
+        const rawMap = new Map();
+        if (hasValidCache) {
+          cachedPayload.taiexSeries.forEach(item => rawMap.set(item.date, item));
+        }
+
+        monthlyPayloads.forEach(payload => {
+          if (!payload || payload.stat !== 'OK' || !Array.isArray(payload.data)) return;
+          payload.data.forEach(row => {
+            const parsed = parseRocDate(row[0]);
+            const close = parseFloat(String(row[4] || '').replace(/,/g, ''));
+            const chg = parseFloat(String(row[5] || '').replace(/,/g, '')) || 0;
+            const turnoverNtd = parseFloat(String(row[2] || '').replace(/,/g, '')) || 0;
+            const shares = parseFloat(String(row[1] || '').replace(/,/g, '')) || 0;
+            if (!parsed || isNaN(close) || close <= 0) return;
+
+            rawMap.set(parsed.iso, {
+              date: parsed.iso,
+              md: parsed.md,
+              close: Number(close.toFixed(2)),
+              chg: Number(chg.toFixed(2)),
+              turnoverBillion: Number((turnoverNtd / 1e8).toFixed(1)),
+              volume: shares
+            });
+          });
+        });
+
+        const series = Array.from(rawMap.values()).sort((a, b) => a.date.localeCompare(b.date)).slice(-260);
+        if (series.length < 15) return null;
+
+        const closes = series.map(s => s.close);
+        const vols = series.map(s => s.volume).filter(v => v > 0);
+        const lastItem = series[series.length - 1];
+        const prevItem = series[series.length - 2] || lastItem;
+        const last = lastItem.close;
+        const chgPts = lastItem.chg !== 0 ? lastItem.chg : Number((last - prevItem.close).toFixed(2));
+        const chgPct = prevItem.close > 0 ? (chgPts / prevItem.close) * 100 : 0;
+
+        const avg = arr => arr.reduce((a, b) => a + b, 0) / arr.length;
+        const { ma10d, ma10w, ma10m } = updateThreeMovingAverages(series);
+        const ma10 = ma10d.value ?? avg(closes.slice(-10));
+        const ma50 = ma10w.value ?? avg(closes.slice(-Math.min(50, closes.length)));
+        const ma200 = ma10m.value ?? avg(closes.slice(-Math.min(200, closes.length)));
+
+        const high20 = Math.max(...closes.slice(-20));
+        const drawdown20dPct = ((last - high20) / high20) * 100;
+        const volMultiple20d = vols.length >= 21
+          ? vols[vols.length - 1] / avg(vols.slice(-21, -1))
+          : 0.85;
+
+        return {
+          source: 'TWSE_OFFICIAL',
+          last,
+          chgPts,
+          chgPct,
+          turnoverBillion: lastItem.turnoverBillion,
+          latestDate: lastItem.date,
+          ma10,
+          ma10Dir: ma10d.dir !== '--' ? ma10d.dir : '向下',
+          ma50,
+          ma50Dir: ma10w.dir !== '--' ? ma10w.dir : '向下',
+          ma200,
+          ma200Dir: ma10m.dir !== '--' ? ma10m.dir : '向上',
+          drawdown20dPct,
+          volMultiple20d,
+          series
+        };
+      }
+
+      async function fetchOfficialSpxHistory() {
+        const fredCsv = await fetchTextWithCorsFallback('https://fred.stlouisfed.org/graph/fredgraph.csv?id=SP500');
+        if (fredCsv && fredCsv.includes('observation_date')) {
+          const lines = fredCsv.trim().split(/\r?\n/).slice(-260);
+          const series = [];
+          for (const line of lines) {
+            const [dtStr, valStr] = line.split(',');
+            if (!dtStr || !valStr || dtStr === 'observation_date' || valStr === '.') continue;
+            const close = parseFloat(valStr);
+            if (isNaN(close) || close <= 0) continue;
+            const parts = dtStr.trim().split('-');
+            if (parts.length !== 3) continue;
+            const md = `${parts[1]}/${parts[2]}`;
+            const prev = series.length > 0 ? series[series.length - 1].close : close;
+            series.push({
+              date: dtStr.trim(),
+              md,
+              close: Number(close.toFixed(2)),
+              chg: Number((close - prev).toFixed(2)),
+              volume: 0
+            });
+          }
+          if (series.length >= 20) {
+            const lastItem = series[series.length - 1];
+            return {
+              source: 'FRED_OFFICIAL',
+              sourceLabel: `FRED 聯準會官方 (${lastItem.date})`,
+              last: lastItem.close,
+              series
+            };
+          }
+        }
+
+        const stooqCsv = await fetchTextWithCorsFallback('https://stooq.com/q/d/l/?s=^spx&i=d');
+        if (stooqCsv && stooqCsv.includes('Date,Open,High,Low,Close')) {
+          const lines = stooqCsv.trim().split(/\r?\n/).slice(-260);
+          const series = [];
+          for (const line of lines) {
+            const cols = line.split(',');
+            if (cols.length < 5 || cols[0] === 'Date') continue;
+            const dtStr = cols[0].trim();
+            const close = parseFloat(cols[4]);
+            const vol = parseFloat(cols[5]) || 0;
+            if (isNaN(close) || close <= 0) continue;
+            const parts = dtStr.split('-');
+            if (parts.length !== 3) continue;
+            const md = `${parts[1]}/${parts[2]}`;
+            const prev = series.length > 0 ? series[series.length - 1].close : close;
+            series.push({
+              date: dtStr,
+              md,
+              close: Number(close.toFixed(2)),
+              chg: Number((close - prev).toFixed(2)),
+              volume: vol
+            });
+          }
+          if (series.length >= 20) {
+            const lastItem = series[series.length - 1];
+            return {
+              source: 'STOOQ_CSV',
+              sourceLabel: `Stooq 日線數據 (${lastItem.date})`,
+              last: lastItem.close,
+              series
+            };
+          }
+        }
+
+        return null;
+      }
+
+      async function fetchYahooIndexHistory(symbol) {
+        const targetUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=1y`;
+        const json = await fetchJsonWithCorsFallback(targetUrl);
+        if (!json) return null;
+        try {
+          const result = json?.chart?.result?.[0];
+          const timestamps = result?.timestamp || [];
+          const rawCloses = result?.indicators?.quote?.[0]?.close || [];
+          const rawVols = result?.indicators?.quote?.[0]?.volume || [];
+          const series = [];
+          for (let i = 0; i < rawCloses.length; i++) {
+            const c = rawCloses[i];
+            if (typeof c !== 'number' || isNaN(c)) continue;
+            const d = timestamps[i] ? new Date(timestamps[i] * 1000) : new Date();
+            const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            const md = `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
+            const prev = series.length > 0 ? series[series.length - 1].close : c;
+            series.push({
+              date: iso,
+              md,
+              close: Number(c.toFixed(2)),
+              chg: Number((c - prev).toFixed(2)),
+              volume: rawVols[i] || 0
+            });
+          }
+          if (series.length < 2) return null;
+          const lastItem = series[series.length - 1];
+          const prevItem = series[series.length - 2] || lastItem;
+          const closes = series.map(s => s.close);
+          const avg = arr => arr.reduce((a, b) => a + b, 0) / arr.length;
+          const { ma10d, ma10w, ma10m } = updateThreeMovingAverages(series);
+          const ma10 = ma10d.value ?? avg(closes.slice(-10));
+          const ma50 = ma10w.value ?? avg(closes.slice(-Math.min(50, closes.length)));
+          const ma200 = ma10m.value ?? avg(closes.slice(-Math.min(200, closes.length)));
+          const high20 = Math.max(...closes.slice(-20));
+          return {
+            source: 'YAHOO_FALLBACK',
+            sourceLabel: `Yahoo 備援 (${lastItem.date})`,
+            last: lastItem.close,
+            chgPts: lastItem.chg,
+            chgPct: prevItem.close > 0 ? (lastItem.chg / prevItem.close) * 100 : 0,
+            latestDate: lastItem.date,
+            ma10,
+            ma10Dir: ma10d.dir !== '--' ? ma10d.dir : '向下',
+            ma50,
+            ma50Dir: ma10w.dir !== '--' ? ma10w.dir : '向下',
+            ma200,
+            ma200Dir: ma10m.dir !== '--' ? ma10m.dir : '向上',
+            drawdown20dPct: ((lastItem.close - high20) / high20) * 100,
+            volMultiple20d: 0.85,
+            series
+          };
+        } catch (_) {
+          return null;
+        }
+      }
+
+      async function fetchAutomatedBreadthSnapshot() {
+        const snapshotUrl = window.__BREADTH_SNAPSHOT_URL__ || './data/market-snapshot.json';
+        const B_CACHE_KEY = 'index_compass_tv_breadth_v1';
+        try {
+          const res = await fetchWithTimeout(snapshotUrl, 3500);
+          if (res.ok) {
+            const json = await res.json();
+            applySnapshotSectorsToFlywheel(json);
+            const mm20 = clampBreadthPct(json?.mm20);
+            const s5fi50 = clampBreadthPct(json?.s5fi50);
+            if (mm20 !== null && s5fi50 !== null) {
+              const normalized = {
+                mm20,
+                s5fi50,
+                prevMm20: json?.prevMm20 !== undefined ? clampBreadthPct(json.prevMm20) : null,
+                prevS5fi50: json?.prevS5fi50 !== undefined ? clampBreadthPct(json.prevS5fi50) : null,
+                asOfDate: String(json?.labelDate || json?.asOfDate || json?.tradeDate || ''),
+                spxClose: typeof json?.spxClose === 'number' && Number.isFinite(json.spxClose) ? json.spxClose : null,
+                rspClose: typeof json?.rspClose === 'number' && Number.isFinite(json.rspClose) ? json.rspClose : null,
+                sourceLabel: String(json?.sourceLabel || json?.source || 'TradingView 自動快照')
+              };
+              try { localStorage.setItem(B_CACHE_KEY, JSON.stringify(normalized)); } catch (_) {}
+              return normalized;
+            }
+          }
+        } catch (_) {}
+
+        try {
+          const cachedRaw = localStorage.getItem(B_CACHE_KEY);
+          if (cachedRaw) {
+            const cached = JSON.parse(cachedRaw);
+            if (typeof cached?.mm20 === 'number' && typeof cached?.s5fi50 === 'number') {
+              return cached;
+            }
+          }
+        } catch (_) {}
+        return null;
+      }
+
+      try {
+        const [officialTwse, tpex, vixData, officialSpx, spyHist, rspHist, officialMargin, officialSectors, autoSnapshot] = await Promise.all([
+          fetchOfficialTwseHistory(),
+          fetchYahooIndexHistory('^TWOII'),
+          fetchYahooIndexHistory('^VIX'),
+          fetchOfficialSpxHistory(),
+          fetchYahooIndexHistory('SPY'),
+          fetchYahooIndexHistory('RSP'),
+          fetchJsonWithCorsFallback('https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN?selectType=MS&response=json'),
+          fetchJsonWithCorsFallback('https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?type=IND&response=json'),
+          fetchAutomatedBreadthSnapshot()
+        ]);
+
+        try {
+          localStorage.setItem(CACHE_KEY, JSON.stringify({
+            updatedAt: Date.now(),
+            taiexSeries: officialTwse?.series || cachedPayload?.taiexSeries || [],
+            spxSeries: officialSpx?.series || cachedPayload?.spxSeries || []
+          }));
+        } catch (_) {}
+
+        if (officialMargin && officialMargin.stat === 'OK' && Array.isArray(officialMargin.tables)) {
+          try {
+            const summaryTable = officialMargin.tables.find(t => Array.isArray(t.data) && t.data.length >= 3);
+            const marginRow = summaryTable?.data?.find(r => String(r[0] || '').includes('融資金額'));
+            if (marginRow) {
+              const prevBal = parseFloat(String(marginRow[4] || '').replace(/,/g, '')) || 0;
+              const todayBal = parseFloat(String(marginRow[5] || '').replace(/,/g, '')) || 0;
+              if (prevBal > 0 && todayBal > 0) {
+                const balRatio = todayBal / prevBal;
+                const idxChgFactor = officialTwse ? (1 + (officialTwse.chgPct / 100)) : 1;
+                const estMaint = Number((state.twWater.marginRatio * idxChgFactor / Math.pow(balRatio, 0.35)).toFixed(1));
+                if (estMaint > 110 && estMaint < 220) {
+                  state.twWater.marginRatio = estMaint;
+                  state.twWater.otcMarginRatio = Number((estMaint - 3.2).toFixed(1));
+                }
+              }
+            }
+          } catch (_) {}
+        }
+
+        if (officialSectors && officialSectors.stat === 'OK' && Array.isArray(officialSectors.tables)) {
+          try {
+            const idxTable = officialSectors.tables.find(t => Array.isArray(t.data) && t.data.length >= 20);
+            if (idxTable) {
+              idxTable.data.forEach(row => {
+                const rawName = String(row[0] || '').replace('類指數', '類').trim();
+                const chgPct = parseFloat(String(row[4] || '').replace(/,/g, ''));
+                if (isNaN(chgPct)) return;
+                const matched = state.flywheel.sectors.find(s => s.cat === '上市類股' && rawName.includes(s.name.replace('／居家', '')));
+                if (matched) {
+                  matched.bias10m = Number((matched.bias10m + chgPct * 0.4).toFixed(1));
+                  matched.isBreakout = chgPct >= 1.8 && matched.bias10m > 0;
+                  if (matched.bias10m <= -10) matched.zone = 'ice';
+                  else if (matched.bias10m <= -3) matched.zone = 'cold';
+                  else if (matched.bias10m < 4.5) matched.zone = 'warm';
+                  else if (matched.bias10m < 10) matched.zone = 'hot';
+                  else matched.zone = 'boil';
+                }
+              });
+            }
+          } catch (_) {}
+        }
+
+        const taiex = officialTwse || (await fetchYahooIndexHistory('^TWII'));
+        const spxData = officialSpx || (await fetchYahooIndexHistory('^GSPC'));
+
+        if (spxData) {
+          state.twWater.spxChartSeries = spxData.series;
+          state.fastSlow.spxClose = Number(spxData.last.toFixed(2));
+          if (spxBadgeEl) {
+            spxBadgeEl.textContent = `S&P 500：${spxData.sourceLabel}`;
+            spxBadgeEl.className = 'font-mono-num font-semibold text-[#3B7A75]';
+          }
+        } else {
+          if (state.twWater.spxChartSeries.length === 0) {
+            state.twWater.spxChartSeries = generateFallbackSpxSeries();
+          }
+          if (spxBadgeEl) {
+            spxBadgeEl.textContent = 'S&P 500：離線快照備援';
+            spxBadgeEl.className = 'font-mono-num font-semibold text-[#6B6A65]';
+          }
+        }
+
+        const refSpxSeries = spxData?.series || state.twWater.spxChartSeries;
+        if (Array.isArray(refSpxSeries) && refSpxSeries.length >= 20) {
+          const spxCloses = refSpxSeries.map(d => d.close);
+          const latestSpx = spxCloses[spxCloses.length - 1];
+          const latestMd = refSpxSeries[refSpxSeries.length - 1].md;
+          const latestSpyPrice = spyHist?.last
+            ? Number(spyHist.last.toFixed(2))
+            : Number((latestSpx / 10.0).toFixed(2));
+          const latestRspPrice = rspHist?.last
+            ? Number(rspHist.last.toFixed(2))
+            : Number((latestSpx * 0.02716).toFixed(2));
+
+          let rspSpyRatio = 1.0;
+          let prevRspSpyRatio = 1.0;
+          if (rspHist?.series?.length >= 2 && spyHist?.series?.length >= 2) {
+            const rspLen = rspHist.series.length;
+            const spyLen = spyHist.series.length;
+            const baseRsp = rspHist.series[Math.max(0, rspLen - 20)].close;
+            const baseSpy = spyHist.series[Math.max(0, spyLen - 20)].close;
+            if (baseRsp > 0 && baseSpy > 0) {
+              const curRel = (rspHist.series[rspLen - 1].close / baseRsp) / (spyHist.series[spyLen - 1].close / baseSpy);
+              const prevRel = (rspHist.series[rspLen - 2].close / baseRsp) / (spyHist.series[spyLen - 2].close / baseSpy);
+              if (Number.isFinite(curRel)) rspSpyRatio = curRel;
+              if (Number.isFinite(prevRel)) prevRspSpyRatio = prevRel;
+            }
+          }
+
+          state.fastSlow.spxClose = Number(latestSpx.toFixed(2));
+          state.fastSlow.rspClose = latestRspPrice;
+
+          const directBreadth = window.__REAL_BREADTH_DATA__ || autoSnapshot;
+          const hasPinnedRealBreadth =
+            typeof state.fastSlow.mm20 === 'number' && Number.isFinite(state.fastSlow.mm20) &&
+            typeof state.fastSlow.s5fi50 === 'number' && Number.isFinite(state.fastSlow.s5fi50) &&
+            String(state.fastSlow.sourceLabel || '').includes('廣度');
+
+          if (
+            directBreadth &&
+            typeof directBreadth.mm20 === 'number' && Number.isFinite(directBreadth.mm20) &&
+            typeof directBreadth.s5fi50 === 'number' && Number.isFinite(directBreadth.s5fi50)
+          ) {
+            const safeMm20 = clampBreadthPct(directBreadth.mm20);
+            const safeS5fi50 = clampBreadthPct(directBreadth.s5fi50);
+            updateFastSlowPanel({
+              mm20: safeMm20,
+              s5fi50: safeS5fi50,
+              prevMm20: typeof directBreadth.prevMm20 === 'number' ? clampBreadthPct(directBreadth.prevMm20) : null,
+              prevS5fi50: typeof directBreadth.prevS5fi50 === 'number' ? clampBreadthPct(directBreadth.prevS5fi50) : null,
+              asOfDate: directBreadth.asOfDate || latestMd,
+              spyPrice: latestSpyPrice,
+              spxClose: typeof directBreadth.spxClose === 'number' ? directBreadth.spxClose : Number(latestSpx.toFixed(2)),
+              rspClose: typeof directBreadth.rspClose === 'number' ? directBreadth.rspClose : latestRspPrice,
+              sourceLabel: directBreadth.sourceLabel || '真實廣度'
+            });
+          } else if (hasPinnedRealBreadth) {
+            updateFastSlowPanel({
+              asOfDate: state.fastSlow.asOfDate || latestMd,
+              spyPrice: latestSpyPrice,
+              spxClose: Number(latestSpx.toFixed(2)),
+              rspClose: latestRspPrice
+            });
+          } else {
+            syncFastSlowFromCloses(spxCloses, {
+              asOfDate: latestMd,
+              spyPrice: latestSpyPrice,
+              spxClose: Number(latestSpx.toFixed(2)),
+              rspClose: latestRspPrice,
+              rspSpyRatio,
+              prevRspSpyRatio
+            });
+          }
+        } else {
+          updateFastSlowPanel({
+            mm20: null,
+            s5fi50: null,
+            prevMm20: null,
+            prevS5fi50: null,
+            spxClose: null,
+            rspClose: null,
+            sourceLabel: ''
+          });
+        }
+
+        if (taiex) {
+          state.twWater.taiexClose = taiex.last;
+          state.twWater.taiexChgPts = taiex.chgPts;
+          state.twWater.taiexChgPct = taiex.chgPct;
+          if (typeof taiex.turnoverBillion === 'number' && taiex.turnoverBillion > 0) {
+            state.twWater.turnoverBillion = taiex.turnoverBillion;
+          }
+          state.twWater.ma10d = Number(taiex.ma10.toFixed(2));
+          state.twWater.ma10dDir = taiex.ma10Dir || '向下';
+          state.twWater.ma10w = Number(taiex.ma50.toFixed(2));
+          state.twWater.ma10wDir = taiex.ma50Dir || '向下';
+          state.twWater.ma10m = Number(taiex.ma200.toFixed(2));
+          state.twWater.ma10mDir = taiex.ma200Dir || '向上';
+          state.twWater.ma10mBiasPct = taiex.ma200 > 0
+            ? Number((((taiex.last - taiex.ma200) / taiex.ma200) * 100).toFixed(2))
+            : state.twWater.ma10mBiasPct;
+          state.twWater.drawdown20dPct = taiex.drawdown20dPct;
+          state.twWater.volMultiple20d = taiex.volMultiple20d;
+          state.twWater.chartSeries = taiex.series;
+
+          if (taiex.last < taiex.ma10 && taiex.last < taiex.ma50 && taiex.last < taiex.ma200) {
+            state.twWater.maState = 'all_down';
+          } else if (taiex.last < taiex.ma50 || taiex.last < taiex.ma200) {
+            state.twWater.maState = 'long_down';
+          } else if (taiex.last > taiex.ma10 && taiex.last > taiex.ma50 && taiex.last > taiex.ma200 && state.twWater.ma10mBiasPct > 8) {
+            state.twWater.maState = 'all_up';
+          } else if (taiex.last > taiex.ma50 && taiex.last > taiex.ma200) {
+            state.twWater.maState = 'long_up';
+          } else {
+            state.twWater.maState = 'neutral';
+          }
+        } else if (state.twWater.chartSeries.length === 0) {
+          state.twWater.chartSeries = generateFallbackTaiexSeries();
+        }
+
+        if (tpex) {
+          const tpexEl = document.getElementById('tw-tpex-price');
+          const tpexChgEl = document.getElementById('tw-tpex-chg');
+          if (tpexEl) tpexEl.textContent = tpex.last.toFixed(2);
+          if (tpexChgEl) {
+            const sign = tpex.chgPts >= 0 ? '+' : '';
+            tpexChgEl.textContent = `(${sign}${tpex.chgPct.toFixed(2)}%)`;
+            tpexChgEl.className = tpex.chgPts >= 0 ? 'text-[#B83A2D] font-bold' : 'text-[#3B7A75] font-bold';
+          }
+        }
+
+        if (vixData && typeof vixData.last === 'number' && vixData.last > 0) {
+          state.twWater.vix = Number(vixData.last.toFixed(1));
+        }
+
+        const turnoverEl = document.getElementById('tw-turnover-val');
+        if (turnoverEl) {
+          turnoverEl.textContent = Number(state.twWater.turnoverBillion).toLocaleString('en-US', {
+            minimumFractionDigits: 1,
+            maximumFractionDigits: 1
+          });
+        }
+
+        if (srcBadgeEl) {
+          if (officialTwse) {
+            srcBadgeEl.textContent = `TWSE 官方 (${officialTwse.latestDate})`;
+            srcBadgeEl.className = 'px-2 py-0.5 rounded-md bg-[#3B7A75]/12 text-[#3B7A75] font-bold';
+          } else {
+            srcBadgeEl.textContent = '離線備援序列';
+            srcBadgeEl.className = 'px-2 py-0.5 rounded-md bg-[#C86D3B]/15 text-[#C86D3B] font-bold';
+          }
+        }
+
+        const now = new Date();
+        const tsStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')} 同步`;
+        if (tsEl) tsEl.textContent = tsStr;
+
+        renderTaiexChart();
+        updateDashboard();
+      } catch (_) {
+        if (srcBadgeEl) {
+          srcBadgeEl.textContent = '離線備援序列';
+          srcBadgeEl.className = 'px-2 py-0.5 rounded-md bg-[#C86D3B]/15 text-[#C86D3B] font-bold';
+        }
+        if (tsEl) tsEl.textContent = '使用本地快取快照';
+        renderTaiexChart();
+        updateDashboard();
+      } finally {
+        if (refreshBtn) {
+          refreshBtn.disabled = false;
+          refreshBtn.textContent = '更新資料';
+          refreshBtn.classList.remove('opacity-60');
+        }
+      }
+    }
+
+    function bindEvents() {
+      let modalLeverage = 1;
+      let modalInputMode = 'shares';
+      const addModal = document.getElementById('add-position-modal');
+      const infoModal = document.getElementById('info-modal');
+
+      document.querySelectorAll('.chart-index-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = btn.dataset.chartIndex || 'TAIEX';
+          state.twWater.chartIndex = idx;
+          document.querySelectorAll('.chart-index-btn').forEach(b => {
+            b.className = b.dataset.chartIndex === idx
+              ? 'chart-index-btn px-2.5 py-1 rounded-lg bg-[#1C1C1A] text-white transition cursor-pointer'
+              : 'chart-index-btn px-2.5 py-1 rounded-lg text-[#6B6A65] hover:text-[#1C1C1A] transition cursor-pointer';
+          });
+          renderTaiexChart();
+        });
+      });
+
+      document.getElementById('btn-toggle-flywheel')?.addEventListener('click', () => {
+        state.flywheel.isExpanded = !state.flywheel.isExpanded;
+        const body = document.getElementById('flywheel-drawer-body');
+        const label = document.getElementById('fw-toggle-label');
+        const btn = document.getElementById('btn-toggle-flywheel');
+        body?.classList.toggle('hidden', !state.flywheel.isExpanded);
+        if (label) label.textContent = state.flywheel.isExpanded ? '收合飛輪 ▴' : '展開飛輪 ▾';
+        if (btn) btn.setAttribute('aria-expanded', String(state.flywheel.isExpanded));
+        if (state.flywheel.isExpanded) {
+          renderFlywheelCenterHub();
+          renderFlywheelSvg();
+          renderFlywheelTagCloud();
+        }
+      });
+
+      document.getElementById('btn-fw-reset-center')?.addEventListener('click', () => {
+        state.flywheel.selectedSectorId = null;
+        state.flywheel.activeZoneFilter = 'ALL';
+        document.querySelectorAll('.zone-tab').forEach(t => {
+          const z = t.dataset.zone;
+          if (z === 'ALL') {
+            t.className = 'zone-tab px-2.5 py-1 rounded-full bg-[#1C1C1A] text-white transition cursor-pointer';
+          } else {
+            const zInfo = FLYWHEEL_ZONES[z];
+            t.className = `zone-tab px-2.5 py-1 rounded-full bg-[${zInfo.bgHex}] text-[${zInfo.color}] border border-[${zInfo.color}]/25 transition cursor-pointer`;
+          }
+        });
+        renderFlywheelCenterHub();
+        renderFlywheelSvg();
+        renderFlywheelTagCloud();
+      });
+
+      document.getElementById('flywheel-svg')?.addEventListener('click', e => {
+        const node = e.target.closest('[data-node-id]');
+        if (node) {
+          state.flywheel.selectedSectorId = node.dataset.nodeId;
+          renderFlywheelCenterHub();
+          renderFlywheelSvg();
+          renderFlywheelTagCloud();
+          return;
+        }
+        const arc = e.target.closest('[data-zone-arc]');
+        if (arc) {
+          const zKey = arc.dataset.zoneArc;
+          state.flywheel.activeZoneFilter = state.flywheel.activeZoneFilter === zKey ? 'ALL' : zKey;
+          renderFlywheelSvg();
+          renderFlywheelTagCloud();
+        }
+      });
+
+      document.getElementById('sector-tag-cloud')?.addEventListener('click', e => {
+        const pill = e.target.closest('[data-pill-id]');
+        if (!pill) return;
+        state.flywheel.selectedSectorId = pill.dataset.pillId;
+        renderFlywheelCenterHub();
+        renderFlywheelSvg();
+        renderFlywheelTagCloud();
+      });
+
+      document.querySelectorAll('.zone-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.flywheel.activeZoneFilter = btn.dataset.zone || 'ALL';
+          renderFlywheelSvg();
+          renderFlywheelTagCloud();
+        });
+      });
+
+      document.getElementById('hub-breakout-btn')?.addEventListener('click', () => {
+        const sec = state.flywheel.sectors.find(s => s.id === state.flywheel.selectedSectorId);
+        if (!sec) return;
+        sec.isBreakout = !sec.isBreakout;
+        if (sec.isBreakout && sec.vol < 1.3) sec.vol = 1.45;
+        updateTwWaterDashboard();
+      });
+
+      document.getElementById('btn-share')?.addEventListener('click', () => {
+        const totalEquity = Math.max(1, Number(state.totalEquity) || 1);
+        const totalExposure = calculateTotalExposure();
+        const lev = (totalExposure / totalEquity).toFixed(2);
+        const fs = state.fastSlow;
+        const text = `【航海羅盤 | INDEX COMPASS】\n有效槓桿：${lev}x（曝險 $${formatCurrency(totalExposure)} / 淨值 $${formatCurrency(totalEquity)}）\nSPY 快慢線：MMTW ${fs.mm20 ?? '--'}% / S5FI ${fs.s5fi50 ?? '--'}%`;
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('已複製目前羅盤與快慢線摘要');
+        } catch (_) {
+          showToast('無法自動複製，請手動選取');
+        }
+        document.body.removeChild(ta);
+      });
+
+      document.getElementById('btn-info')?.addEventListener('click', () => {
+        infoModal?.classList.remove('hidden');
+        infoModal?.classList.add('flex');
+      });
+      document.getElementById('btn-close-modal')?.addEventListener('click', () => {
+        infoModal?.classList.add('hidden');
+        infoModal?.classList.remove('flex');
+      });
+      infoModal?.addEventListener('click', e => {
+        if (e.target === infoModal) {
+          infoModal.classList.add('hidden');
+          infoModal.classList.remove('flex');
+        }
+      });
+
+      document.getElementById('btn-reset-demo')?.addEventListener('click', () => {
+        const preservedTw = JSON.parse(JSON.stringify(state.twWater));
+        const preservedFs = JSON.parse(JSON.stringify(state.fastSlow));
+        const preservedFw = JSON.parse(JSON.stringify(state.flywheel));
+        state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+        state.twWater = preservedTw;
+        state.fastSlow = preservedFs;
+        state.flywheel = preservedFw;
+        try { localStorage.removeItem(USER_STORAGE_KEY); } catch (_) {}
+        renderPositionsList();
+        updateDashboard();
+        showToast('已重設為預設範例數值');
+      });
+
+      document.getElementById('btn-toggle-privacy')?.addEventListener('click', () => {
+        state.isPrivacyMasked = !state.isPrivacyMasked;
+        document.getElementById('icon-eye-off')?.classList.toggle('hidden', state.isPrivacyMasked);
+        document.getElementById('icon-eye-on')?.classList.toggle('hidden', !state.isPrivacyMasked);
+        renderPositionsList();
+        updateDashboard();
+      });
+
+      document.getElementById('btn-refresh-quotes')?.addEventListener('click', () => {
+        syncLiveQuotes(true);
+      });
+
+      els.inputTotalEquity?.addEventListener('input', e => {
+        state.totalEquity = parseFormattedNumber(e.target.value);
+        updateDashboard();
+      });
+      els.inputTotalEquity?.addEventListener('focus', e => {
+        e.target.select();
+      });
+      els.inputTotalEquity?.addEventListener('blur', e => {
+        e.target.value = formatCurrency(state.totalEquity);
+      });
+
+      document.querySelectorAll('.quick-equity-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const val = Number(btn.dataset.quickEquity) || 100000;
+          state.totalEquity = val;
+          if (els.inputTotalEquity) els.inputTotalEquity.value = formatCurrency(val);
+          updateDashboard();
+          showToast(`已切換帳戶總值為 $${formatCurrency(val)}`);
+        });
+      });
+
+      els.inputExposure?.addEventListener('input', e => {
+        const desiredExp = parseFormattedNumber(e.target.value);
+        if (state.positions.length === 0) {
+          state.positions.push({
+            id: `pos-${Date.now()}`,
+            group: '標普 500',
+            symbol: 'SPY',
+            leverage: 1,
+            inputMode: 'amount',
+            shares: 1,
+            price: desiredExp,
+            manualAmount: desiredExp
+          });
+        } else {
+          const first = state.positions[0];
+          const otherExp = state.positions.slice(1).reduce((s, p) => s + getPositionExposure(p), 0);
+          const targetFirstExp = Math.max(0, desiredExp - otherExp);
+          const lev = Math.max(1, Number(first.leverage) || 1);
+          const targetMv = targetFirstExp / lev;
+          if (first.inputMode === 'shares' && first.price > 0) {
+            first.shares = Number((targetMv / first.price).toFixed(2));
+          } else {
+            first.inputMode = 'amount';
+            first.manualAmount = targetMv;
+          }
+        }
+        renderPositionsList();
+        updateDashboard(true);
+      });
+      els.inputExposure?.addEventListener('focus', e => {
+        e.target.select();
+      });
+      els.inputExposure?.addEventListener('blur', () => {
+        updateDashboard(false);
+      });
+
+      document.getElementById('btn-tw-stabilization')?.addEventListener('click', () => {
+        state.twWater.govStabilization = !state.twWater.govStabilization;
+        updateDashboard();
+      });
+
+      document.getElementById('btn-refresh-tw-afterhours')?.addEventListener('click', () => {
+        fetchTaiwanAfterHoursData(true);
+        showToast('正在強制同步最新盤後資料與走勢圖...');
+      });
+
+      document.querySelectorAll('.tw-range-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.twWater.chartRange = btn.dataset.chartRange || 'ALL';
+          document.querySelectorAll('.tw-range-btn').forEach(b => {
+            b.className = b.dataset.chartRange === state.twWater.chartRange
+              ? 'tw-range-btn px-2 py-0.5 rounded-lg bg-[#1F3A3D] text-white transition cursor-pointer'
+              : 'tw-range-btn px-2 py-0.5 rounded-lg text-[#6B6A65] hover:text-[#1C1C1A] transition cursor-pointer';
+          });
+          renderTaiexChart();
+        });
+      });
+
+      document.getElementById('btn-collapse-positions')?.addEventListener('click', () => {
+        state.isPositionsCollapsed = !state.isPositionsCollapsed;
+        els.positionsWrapper?.classList.toggle('hidden', state.isPositionsCollapsed);
+        if (els.chevronPositions) {
+          els.chevronPositions.style.transform = state.isPositionsCollapsed ? 'rotate(180deg)' : 'rotate(0deg)';
+        }
+      });
+
+      document.getElementById('btn-toggle-live')?.addEventListener('click', () => {
+        state.isLiveSync = !state.isLiveSync;
+        const dot = document.getElementById('live-dot');
+        const txt = document.getElementById('live-status-text');
+        if (state.isLiveSync) {
+          dot?.classList.add('animate-pulse', 'bg-[#3B7A75]');
+          dot?.classList.remove('bg-[#6B6A65]');
+          if (txt) txt.textContent = '夜盤同步';
+          syncLiveQuotes(true);
+          startLiveQuotePolling();
+        } else {
+          dot?.classList.remove('animate-pulse', 'bg-[#3B7A75]');
+          dot?.classList.add('bg-[#6B6A65]');
+          if (txt) txt.textContent = '已暫停同步';
+          clearInterval(liveSyncTimer);
+        }
+      });
+
+      document.getElementById('btn-clear-all-positions')?.addEventListener('click', () => {
+        if (state.positions.length === 0) {
+          showToast('目前無持有部位可刪除');
+          return;
+        }
+        state.positions = [];
+        renderPositionsList();
+        updateDashboard();
+        showToast('已刪除全部持有部位');
+      });
+
+      document.querySelectorAll('.preset-add-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const [symbol, group, levStr, priceStr] = (btn.dataset.preset || '').split('|');
+          if (!symbol) return;
+          const price = Number(priceStr) || 100;
+          const lev = Number(levStr) || 1;
+          state.positions.push({
+            id: `pos-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+            group,
+            symbol,
+            leverage: lev,
+            inputMode: 'shares',
+            shares: 10,
+            price,
+            manualAmount: 10 * price
+          });
+          renderPositionsList();
+          updateDashboard();
+          syncLiveQuotes(false);
+          showToast(`已加入 10 股 ${symbol} (${lev}x)`);
+        });
+      });
+
+      els.positionsContainer?.addEventListener('input', e => {
+        const target = e.target;
+        if (!target.classList.contains('pos-input')) return;
+        const id = target.dataset.id;
+        const field = target.dataset.field;
+        const pos = state.positions.find(p => p.id === id);
+        if (!pos) return;
+        pos[field] = Math.max(0, parseFloat(target.value) || 0);
+        updatePositionCardsMetrics();
+        updateDashboard();
+      });
+
+      els.positionsContainer?.addEventListener('click', e => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const id = btn.dataset.id;
+        const action = btn.dataset.action;
+        const idx = state.positions.findIndex(p => p.id === id);
+        if (idx === -1) return;
+
+        if (action === 'delete') {
+          const removed = state.positions[idx];
+          state.positions.splice(idx, 1);
+          renderPositionsList();
+          updateDashboard();
+          showToast(`已刪除部位 ${removed.symbol}`);
+        } else if (action === 'toggle-mode') {
+          const pos = state.positions[idx];
+          if (pos.inputMode === 'shares') {
+            pos.manualAmount = getPositionMarketValue(pos);
+            pos.inputMode = 'amount';
+          } else {
+            pos.shares = pos.price > 0 ? Number((pos.manualAmount / pos.price).toFixed(2)) : 1;
+            pos.inputMode = 'shares';
+          }
+          renderPositionsList();
+          updateDashboard();
+        }
+      });
+
+      document.getElementById('btn-open-add-modal')?.addEventListener('click', () => {
+        addModal?.classList.remove('hidden');
+        addModal?.classList.add('flex');
+        document.getElementById('new-pos-symbol')?.focus();
+      });
+      document.getElementById('btn-close-add-modal')?.addEventListener('click', () => {
+        addModal?.classList.add('hidden');
+        addModal?.classList.remove('flex');
+      });
+      addModal?.addEventListener('click', e => {
+        if (e.target === addModal) {
+          addModal.classList.add('hidden');
+          addModal.classList.remove('flex');
+        }
+      });
+
+      document.querySelectorAll('.lev-option').forEach(btn => {
+        btn.addEventListener('click', () => {
+          modalLeverage = Number(btn.dataset.lev) || 1;
+          document.querySelectorAll('.lev-option').forEach(b => {
+            b.className = Number(b.dataset.lev) === modalLeverage
+              ? 'lev-option py-2 rounded-xl font-bold border border-[#1F3A3D] bg-[#1F3A3D] text-white cursor-pointer'
+              : 'lev-option py-2 rounded-xl font-bold border border-[#DCD9D0] bg-white text-[#4A4945] cursor-pointer';
+          });
+        });
+      });
+
+      const btnModeShares = document.getElementById('modal-mode-shares');
+      const btnModeAmount = document.getElementById('modal-mode-amount');
+      const fieldsShares = document.getElementById('modal-fields-shares');
+      const fieldsAmount = document.getElementById('modal-fields-amount');
+
+      btnModeShares?.addEventListener('click', () => {
+        modalInputMode = 'shares';
+        btnModeShares.className = 'py-1.5 rounded-lg font-semibold bg-white text-[#1C1C1A] shadow-2xs cursor-pointer';
+        btnModeAmount.className = 'py-1.5 rounded-lg font-semibold text-[#6B6A65] cursor-pointer';
+        fieldsShares?.classList.remove('hidden');
+        fieldsAmount?.classList.add('hidden');
+      });
+
+      btnModeAmount?.addEventListener('click', () => {
+        modalInputMode = 'amount';
+        btnModeAmount.className = 'py-1.5 rounded-lg font-semibold bg-white text-[#1C1C1A] shadow-2xs cursor-pointer';
+        btnModeShares.className = 'py-1.5 rounded-lg font-semibold text-[#6B6A65] cursor-pointer';
+        fieldsAmount?.classList.remove('hidden');
+        fieldsShares?.classList.add('hidden');
+      });
+
+      document.getElementById('form-add-position')?.addEventListener('submit', e => {
+        e.preventDefault();
+        const group = document.getElementById('new-pos-group')?.value || '其他配置';
+        const symbol = (document.getElementById('new-pos-symbol')?.value || '').trim().toUpperCase();
+        if (!symbol) return;
+
+        const shares = Math.max(0, parseFloat(document.getElementById('new-pos-shares')?.value) || 0);
+        const price = Math.max(0, parseFloat(document.getElementById('new-pos-price')?.value) || 0);
+        const manualAmount = Math.max(0, parseFloat(document.getElementById('new-pos-amount')?.value) || 0);
+
+        state.positions.push({
+          id: `pos-${Date.now()}`,
+          group,
+          symbol,
+          leverage: modalLeverage,
+          inputMode: modalInputMode,
+          shares,
+          price,
+          manualAmount
+        });
+
+        addModal?.classList.add('hidden');
+        addModal?.classList.remove('flex');
+        document.getElementById('new-pos-symbol').value = '';
+        renderPositionsList();
+        updateDashboard();
+        syncLiveQuotes(false);
+        showToast(`已加入部位 ${symbol} (${modalLeverage}x)`);
+      });
+    }
+
+    window.onload = function () {
+      loadSavedUserState();
+      if (state.isPrivacyMasked) {
+        document.getElementById('icon-eye-off')?.classList.add('hidden');
+        document.getElementById('icon-eye-on')?.classList.remove('hidden');
+      }
+      initGaugeGeometry();
+      renderPositionsList();
+      if (state.twWater.chartSeries.length === 0) {
+        state.twWater.chartSeries = generateFallbackTaiexSeries();
+      }
+      updateThreeMovingAverages(state.twWater.chartSeries);
+      renderTaiexChart();
+      updateDashboard();
+      bindEvents();
+      syncLiveQuotes(false);
+      startLiveQuotePolling();
+      fetchTaiwanAfterHoursData();
+    };
+  </script>
+</body>
+</html>
