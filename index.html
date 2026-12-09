@@ -161,22 +161,22 @@
             </div>
 
             <p id="tw-ma10m-bias-text" class="text-[12px] text-[#4A4945]">
-              相對 10 月均線 <strong class="font-mono-num text-[#1C1C1A]">-7.30%</strong>
+              相對 10 月均線 <strong class="font-mono-num text-[#1C1C1A]">-10.04%</strong>
             </p>
           </div>
 
           <div class="bg-white rounded-2xl p-3 border border-[#E5E3DC] space-y-1.5 text-[12px]">
             <div class="flex items-center justify-between border-b border-[#F0EFEA] pb-1">
               <span class="text-[#6B6A65] font-semibold">10 日線</span>
-              <span id="tw-ma10d-val" class="font-mono-num font-bold text-[#1C1C1A]">40,143.66 · 向下</span>
+              <span id="tw-ma10d-val" class="font-mono-num font-bold text-[#1C1C1A]">40,054.73 · 向上</span>
             </div>
             <div class="flex items-center justify-between border-b border-[#F0EFEA] pb-1">
               <span class="text-[#6B6A65] font-semibold">10 週線</span>
-              <span id="tw-ma10w-val" class="font-mono-num font-bold text-[#1C1C1A]">43,583.53 · 向下</span>
+              <span id="tw-ma10w-val" class="font-mono-num font-bold text-[#1C1C1A]">44,076.29 · 向下</span>
             </div>
             <div class="flex items-center justify-between">
               <span class="text-[#6B6A65] font-semibold">10 月線</span>
-              <span id="tw-ma10m-val" class="font-mono-num font-bold text-[#1C1C1A]">42,044.27 · 向上</span>
+              <span id="tw-ma10m-val" class="font-mono-num font-bold text-[#1C1C1A]">43,324.90 · 向上</span>
             </div>
           </div>
         </div>
@@ -228,7 +228,7 @@
                     💧 冷水區
                   </span>
                   <p id="hub-metrics" class="font-mono-num text-[11px] text-[#6B6A65] mt-1">
-                    10月乖離 -7.30%
+                    10月乖離 -10.04%
                   </p>
                   <button id="hub-breakout-btn" type="button" class="mt-1.5 px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-[#F6F5F0] hover:bg-[#EAE8E1] text-[#6B6A65] border border-[#DCD9D0] transition cursor-pointer">
                     左側靠等 · 醞釀中
@@ -827,13 +827,13 @@
         taiexChgPts: 90.53,
         taiexChgPct: 0.23,
         turnoverBillion: 6299.0,
-        ma10d: 40143.66,
-        ma10dDir: '向下',
-        ma10w: 43583.53,
+        ma10d: 40054.73,
+        ma10dDir: '向上',
+        ma10w: 44076.29,
         ma10wDir: '向下',
-        ma10m: 42044.27,
+        ma10m: 43324.90,
         ma10mDir: '向上',
-        ma10mBiasPct: -7.30,
+        ma10mBiasPct: -10.04,
         drawdown20dPct: -7.29,
         volMultiple20d: 0.85,
         maState: 'long_down',
@@ -2301,38 +2301,38 @@
       return sum / period;
     }
 
-    function calcMAWithSlope(values, period = 10) {
-      const validValues = Array.isArray(values)
-        ? values.map(Number).filter(n => Number.isFinite(n))
+    function calcDailyMAWithWadeDeduct(dailyCloses, period) {
+      const validValues = Array.isArray(dailyCloses)
+        ? dailyCloses.map(Number).filter(n => Number.isFinite(n) && n > 0)
         : [];
 
       if (validValues.length < period) {
-        return { value: null, prevValue: null, dir: '--', isUp: null };
+        return { value: null, prevValue: null, deductPrice: null, dir: '--', isUp: null };
       }
 
       const currentMA = calcSMA(validValues, period);
-      const prevMA = validValues.length > period
-        ? calcSMA(validValues.slice(0, -1), period)
-        : null;
-
       if (currentMA === null) {
-        return { value: null, prevValue: null, dir: '--', isUp: null };
+        return { value: null, prevValue: null, deductPrice: null, dir: '--', isUp: null };
       }
 
-      if (prevMA === null) {
-        return { value: currentMA, prevValue: null, dir: '持平', isUp: null };
+      // 偉德扣抵邏輯：比較最新收盤價與前第 N 日扣抵價
+      if (validValues.length > period) {
+        const latestClose = validValues[validValues.length - 1];
+        const deductPrice = validValues[validValues.length - 1 - period];
+        const prevMA = calcSMA(validValues.slice(0, -1), period);
+        const diff = latestClose - deductPrice;
+        const epsilon = 1e-6;
+
+        if (diff > epsilon) {
+          return { value: currentMA, prevValue: prevMA, deductPrice, dir: '向上', isUp: true };
+        }
+        if (diff < -epsilon) {
+          return { value: currentMA, prevValue: prevMA, deductPrice, dir: '向下', isUp: false };
+        }
+        return { value: currentMA, prevValue: prevMA, deductPrice, dir: '持平', isUp: null };
       }
 
-      const diff = currentMA - prevMA;
-      const epsilon = 1e-6;
-
-      if (diff > epsilon) {
-        return { value: currentMA, prevValue: prevMA, dir: '向上', isUp: true };
-      }
-      if (diff < -epsilon) {
-        return { value: currentMA, prevValue: prevMA, dir: '向下', isUp: false };
-      }
-      return { value: currentMA, prevValue: prevMA, dir: '持平', isUp: null };
+      return { value: currentMA, prevValue: null, deductPrice: null, dir: '持平', isUp: null };
     }
 
     function formatMAStatus(maInfo) {
@@ -2346,56 +2346,36 @@
       return `${formatted} · ${maInfo.dir || '--'}`;
     }
 
-    function buildSeriesFromDailyRecords(dailyRecords) {
-      const sorted = [...(dailyRecords || [])]
-        .map(item => ({
-          date: new Date(item.date),
-          close: Number(item.close)
-        }))
-        .filter(item => !Number.isNaN(item.date.getTime()) && Number.isFinite(item.close))
-        .sort((a, b) => a.date - b.date);
-
-      const dailyCloses = sorted.map(d => d.close);
-      const weekMap = new Map();
-      const monthMap = new Map();
-
-      for (const rec of sorted) {
-        const d = rec.date;
-        const dayOfWeek = (d.getDay() + 6) % 7;
-        const monday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - dayOfWeek);
-        const weekKey = `${monday.getFullYear()}-${monday.getMonth() + 1}-${monday.getDate()}`;
-        weekMap.set(weekKey, rec.close);
-
-        const monthKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-        monthMap.set(monthKey, rec.close);
+    function extractDailyCloses(input) {
+      if (Array.isArray(input)) {
+        const hasDateObj = input.some(item => item && typeof item === 'object' && item.date);
+        if (hasDateObj) {
+          return [...input]
+            .map(item => ({
+              date: new Date(item.date),
+              close: Number(item.close)
+            }))
+            .filter(item => !Number.isNaN(item.date.getTime()) && Number.isFinite(item.close) && item.close > 0)
+            .sort((a, b) => a.date - b.date)
+            .map(d => d.close);
+        }
+        return input
+          .map(item => (typeof item === 'number' ? item : Number(item?.close)))
+          .filter(n => Number.isFinite(n) && n > 0);
       }
-
-      return {
-        dailyCloses,
-        weeklyCloses: Array.from(weekMap.values()),
-        monthlyCloses: Array.from(monthMap.values())
-      };
+      if (input && typeof input === 'object' && Array.isArray(input.dailyCloses)) {
+        return input.dailyCloses.map(Number).filter(n => Number.isFinite(n) && n > 0);
+      }
+      return [];
     }
 
     function updateThreeMovingAverages(input) {
-      let dailyCloses = [];
-      let weeklyCloses = [];
-      let monthlyCloses = [];
+      const dailyCloses = extractDailyCloses(input);
 
-      if (Array.isArray(input)) {
-        const built = buildSeriesFromDailyRecords(input);
-        dailyCloses = built.dailyCloses;
-        weeklyCloses = built.weeklyCloses;
-        monthlyCloses = built.monthlyCloses;
-      } else if (input && typeof input === 'object') {
-        dailyCloses = input.dailyCloses || [];
-        weeklyCloses = input.weeklyCloses || [];
-        monthlyCloses = input.monthlyCloses || [];
-      }
-
-      const ma10d = calcMAWithSlope(dailyCloses, 10);
-      const ma10w = calcMAWithSlope(weeklyCloses, 10);
-      const ma10m = calcMAWithSlope(monthlyCloses, 10);
+      // 10 日線 = 10MA、10 週線 = 50MA、10 月線 = 200MA（皆採日線偉德扣抵判定）
+      const ma10d = calcDailyMAWithWadeDeduct(dailyCloses, 10);
+      const ma10w = calcDailyMAWithWadeDeduct(dailyCloses, 50);
+      const ma10m = calcDailyMAWithWadeDeduct(dailyCloses, 200);
 
       if (ma10d.value !== null) {
         state.twWater.ma10d = Number(ma10d.value.toFixed(2));
@@ -2414,9 +2394,9 @@
       const el10w = document.getElementById('tw-ma10w-val') || document.getElementById('tw-ma-10w');
       const el10m = document.getElementById('tw-ma10m-val') || document.getElementById('tw-ma-10m');
 
-      if (el10d) el10d.textContent = formatMAStatus(ma10d);
-      if (el10w) el10w.textContent = formatMAStatus(ma10w);
-      if (el10m) el10m.textContent = formatMAStatus(ma10m);
+      if (el10d && ma10d.value !== null) el10d.textContent = formatMAStatus(ma10d);
+      if (el10w && ma10w.value !== null) el10w.textContent = formatMAStatus(ma10w);
+      if (el10m && ma10m.value !== null) el10m.textContent = formatMAStatus(ma10m);
 
       return { ma10d, ma10w, ma10m };
     }
@@ -2732,6 +2712,13 @@
         const ma10 = ma10d.value ?? avg(closes.slice(-10));
         const ma50 = ma10w.value ?? avg(closes.slice(-Math.min(50, closes.length)));
         const ma200 = ma10m.value ?? avg(closes.slice(-Math.min(200, closes.length)));
+        const fallbackDeductDir = (period) => {
+          const eff = Math.min(period, closes.length - 1);
+          if (eff <= 0) return '持平';
+          if (last > closes[closes.length - 1 - eff]) return '向上';
+          if (last < closes[closes.length - 1 - eff]) return '向下';
+          return '持平';
+        };
 
         const high20 = Math.max(...closes.slice(-20));
         const drawdown20dPct = ((last - high20) / high20) * 100;
@@ -2747,11 +2734,11 @@
           turnoverBillion: lastItem.turnoverBillion,
           latestDate: lastItem.date,
           ma10,
-          ma10Dir: ma10d.dir !== '--' ? ma10d.dir : '向下',
+          ma10Dir: ma10d.dir !== '--' ? ma10d.dir : fallbackDeductDir(10),
           ma50,
-          ma50Dir: ma10w.dir !== '--' ? ma10w.dir : '向下',
+          ma50Dir: ma10w.dir !== '--' ? ma10w.dir : fallbackDeductDir(50),
           ma200,
-          ma200Dir: ma10m.dir !== '--' ? ma10m.dir : '向上',
+          ma200Dir: ma10m.dir !== '--' ? ma10m.dir : fallbackDeductDir(200),
           drawdown20dPct,
           volMultiple20d,
           series
