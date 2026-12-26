@@ -3,21 +3,31 @@ import path from 'node:path';
 
 const SNAPSHOT_PATH = path.resolve('data/market-snapshot.json');
 
-// 0050 成分股代號清單（可隨每季成分股調整同步更新）
-const CODE_0050 = new Set([
-  '2330', '2454', '2317', '2308', '3711', '2383', '1303', '2891', '2881', '2303',
-  '2882', '3037', '3017', '2345', '2887', '2885', '2382', '2412', '2884', '2327',
-  '2886', '2357', '2890', '3443', '3231', '2883', '6669', '2360', '2408', '3653',
-  '2301', '6446', '2892', '2880', '3008', '1216', '2059', '2344', '2395', '4958',
-  '2603', '5880', '2368', '3665', '2449', '4904', '3045', '7769', '8046', '6505'
-]);
+// ---------------------------------------------------------------------------
+// 融資維持率：官方全市場口徑（Option A）
+//   上市融資維持率 = Σ(收盤價 × 融資今日餘額(張) × 1000) / (上市融資金額合計(仟元) × 1000) × 100%
+//   上櫃融資維持率 = Σ(收盤價 × 資餘額(張) × 1000) / (上櫃融資金合計(仟元) × 1000) × 100%
+//   - 收盤價為 '--'／無成交或融資餘額 <= 0 的個股略過（與 MacroMicro／Blave 公布口徑一致）
+//   - 以 Asia/Taipei 今天往前最多 12 個日曆日（略過週六、週日），上市與上櫃各自找出最近 2 個有效交易日
+//   - 任一交易所抓取失敗或不足 2 個有效交易日：保留快照既有數值，不清除
+// ---------------------------------------------------------------------------
+const MARGIN_LOOKBACK_DAYS = 12;
+const MARGIN_REQUIRED_DAYS = 2;
+const MARGIN_RATIO_MIN = 50;
+const MARGIN_RATIO_MAX = 400;
+const TWSE_TIMEOUT_MS = 20000;
+const TPEX_BALANCE_TIMEOUT_MS = 20000;
+const TPEX_QUOTES_TIMEOUT_MS = 35000;
+const REQUEST_GAP_MS = 400;
 
 function parseNum(val) {
   if (val === null || val === undefined) return NaN;
-  const cleaned = String(val).replace(/,/g, '').trim();
-  if (!cleaned || cleaned === '--' || cleaned === '-') return NaN;
+  const cleaned = String(val).replace(/,/g, '').replace(/<[^>]*>/g, '').trim();
+  if (!cleaned || /^-+$/.test(cleaned) || cleaned === '---') return NaN;
   return Number(cleaned);
 }
+
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function fetchJson(url, timeoutMs = 15000) {
   const controller = new AbortController();
@@ -31,114 +41,175 @@ async function fetchJson(url, timeoutMs = 15000) {
       }
     });
     if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
-    return await res.json();
+    const text = await res.text();
+    try {
+      return JSON.parse(text);
+    } catch (_) {
+      throw new Error(`Non-JSON response for ${url}`);
+    }
   } finally {
     clearTimeout(timer);
   }
 }
 
-// 1. 計算上市 0050 成分股加總平均融資維持率
-async function computeTwse0050MarginRatio() {
-  const [quotesRaw, marginRaw] = await Promise.all([
-    fetchJson('https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL'),
-    fetchJson('https://openapi.twse.com.tw/v1/exchangeReport/MI_MARGN')
-  ]);
-
-  const closeByCode = new Map();
-  for (const row of Array.isArray(quotesRaw) ? quotesRaw : []) {
-    const code = String(row.Code || row['證券代號'] || '').trim();
-    const close = parseNum(row.ClosingPrice ?? row['收盤價']);
-    if (CODE_0050.has(code) && Number.isFinite(close) && close > 0) {
-      closeByCode.set(code, close);
-    }
+// 網路錯誤重試一次；仍失敗則拋出，由呼叫端保留既有數值
+async function fetchJsonWithRetry(url, timeoutMs) {
+  try {
+    return await fetchJson(url, timeoutMs);
+  } catch (err) {
+    console.warn(`[WARN] Retry after fetch error: ${err.message}`);
+    await sleep(1500);
+    return await fetchJson(url, timeoutMs);
   }
-
-  const ratios = [];
-  for (const row of Array.isArray(marginRaw) ? marginRaw : []) {
-    const code = String(row['股票代號'] || row.Code || '').trim();
-    if (!CODE_0050.has(code)) continue;
-
-    const close = closeByCode.get(code);
-    // TWSE MI_MARGN OpenAPI 欄位：融資今日餘額（張）、融資限額等；若無直接金額欄位則比對資券報表
-    const marginLots = parseNum(row['融資今日餘額'] ?? row.MarginPurchaseTodayBalance);
-    const marginAmtThousand = parseNum(row['融資今日餘額金額'] ?? row['融資金額'] ?? row.MarginPurchaseTodayAmount);
-
-    if (!Number.isFinite(close) || close <= 0) continue;
-    if (!Number.isFinite(marginLots) || marginLots <= 0) continue;
-    if (!Number.isFinite(marginAmtThousand) || marginAmtThousand <= 0) continue;
-
-    // 擔保品市值（元） / 融資金額（元） * 100%
-    const collateralValue = close * marginLots * 1000;
-    const marginAmtNtd = marginAmtThousand * 1000;
-    const ratioPct = (collateralValue / marginAmtNtd) * 100;
-
-    if (Number.isFinite(ratioPct) && ratioPct > 50 && ratioPct < 500) {
-      ratios.push(ratioPct);
-    }
-  }
-
-  if (ratios.length === 0) return null;
-  const avg = ratios.reduce((acc, v) => acc + v, 0) / ratios.length;
-  return {
-    ratio: Number(avg.toFixed(1)),
-    validCount: ratios.length
-  };
 }
 
-// 2. 計算上櫃前 100 大市值加總平均融資維持率
-async function computeTpexTop100MarginRatio() {
-  const [quotesRaw, marginRaw] = await Promise.all([
-    fetchJson('https://www.tpex.org.tw/openapi/v1/tpex_mainboard_quotes'),
-    fetchJson('https://www.tpex.org.tw/openapi/v1/tpex_mainboard_margin_balance')
-  ]);
+function taipeiTodayUtcMs() {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).formatToParts(new Date());
+  const get = type => Number(parts.find(p => p.type === type)?.value);
+  return Date.UTC(get('year'), get('month') - 1, get('day'));
+}
 
-  const candidates = [];
-  for (const row of Array.isArray(quotesRaw) ? quotesRaw : []) {
-    const code = String(row.SecuritiesCompanyCode || row['代號'] || '').trim();
-    if (!/^\d{4}$/.test(code)) continue;
-    const close = parseNum(row.Close ?? row['收盤']);
-    const issuedShares = parseNum(row.IssuedShares ?? row['發行股數'] ?? row.ListedShares);
-    if (!Number.isFinite(close) || close <= 0) continue;
-    if (!Number.isFinite(issuedShares) || issuedShares <= 0) continue;
+// 由今天（台北）往前 0..MARGIN_LOOKBACK_DAYS 天，略過週六日，新到舊
+function candidateWeekdays() {
+  const today = taipeiTodayUtcMs();
+  const out = [];
+  for (let back = 0; back <= MARGIN_LOOKBACK_DAYS; back++) {
+    const d = new Date(today - back * 86400000);
+    const wd = d.getUTCDay();
+    if (wd === 0 || wd === 6) continue;
+    out.push(d.toISOString().slice(0, 10));
+  }
+  return out;
+}
 
-    candidates.push({
-      code,
-      close,
-      marketCap: close * issuedShares
-    });
+function isSaneRatio(v) {
+  return Number.isFinite(v) && v > MARGIN_RATIO_MIN && v < MARGIN_RATIO_MAX;
+}
+
+function round1(v) {
+  return Number(v.toFixed(1));
+}
+
+// 上市：單日全市場融資維持率；非交易日回傳 null；網路錯誤拋出
+async function computeTwseDay(isoDate) {
+  const ymd = isoDate.replace(/-/g, '');
+  const margin = await fetchJsonWithRetry(
+    `https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN?date=${ymd}&selectType=ALL&response=json`,
+    TWSE_TIMEOUT_MS
+  );
+  if (!margin || margin.stat !== 'OK' || String(margin.date) !== ymd || !Array.isArray(margin.tables)) return null;
+  const summary = margin.tables[0]?.data;
+  const detail = margin.tables.find(t => Array.isArray(t?.fields) && t.fields[0] === '代號' && Array.isArray(t.data));
+  if (!Array.isArray(summary) || !detail || detail.data.length === 0) return null;
+  const amtRow = summary.find(r => Array.isArray(r) && String(r[0]).includes('融資金額'));
+  const totalAmtThousand = parseNum(amtRow?.[5]);
+  if (!Number.isFinite(totalAmtThousand) || totalAmtThousand <= 0) return null;
+
+  await sleep(REQUEST_GAP_MS);
+  const quotes = await fetchJsonWithRetry(
+    `https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date=${ymd}&type=ALLBUT0999&response=json`,
+    TWSE_TIMEOUT_MS
+  );
+  if (!quotes || quotes.stat !== 'OK' || String(quotes.date) !== ymd || !Array.isArray(quotes.tables)) return null;
+  const quoteTable = quotes.tables.find(t => Array.isArray(t?.fields) && t.fields[0] === '證券代號' && Array.isArray(t.data));
+  if (!quoteTable || quoteTable.data.length === 0) return null;
+
+  const closeByCode = new Map();
+  for (const row of quoteTable.data) {
+    closeByCode.set(String(row[0]).trim(), parseNum(row[8]));
   }
 
-  // 依市值由大到小排序取前 100 大
-  candidates.sort((a, b) => b.marketCap - a.marketCap);
-  const top100Map = new Map(candidates.slice(0, 100).map(item => [item.code, item]));
+  let collateral = 0;
+  let validCount = 0;
+  for (const row of detail.data) {
+    const code = String(row[0]).trim();
+    const lots = parseNum(row[6]);
+    const close = closeByCode.get(code);
+    if (!Number.isFinite(lots) || lots <= 0) continue;
+    if (!Number.isFinite(close) || close <= 0) continue;
+    collateral += close * lots * 1000;
+    validCount++;
+  }
+  if (validCount === 0) return null;
+  const ratio = (collateral / (totalAmtThousand * 1000)) * 100;
+  if (!isSaneRatio(ratio)) {
+    console.warn(`[WARN] TWSE ${isoDate} ratio ${ratio} outside (${MARGIN_RATIO_MIN}, ${MARGIN_RATIO_MAX}); skipped.`);
+    return null;
+  }
+  return { date: isoDate, ratio, validCount };
+}
 
-  const ratios = [];
-  for (const row of Array.isArray(marginRaw) ? marginRaw : []) {
-    const code = String(row.SecuritiesCompanyCode || row['代號'] || '').trim();
-    const info = top100Map.get(code);
-    if (!info) continue;
+// 上櫃：單日全市場融資維持率；非交易日回傳 null；網路錯誤拋出
+async function computeTpexDay(isoDate) {
+  const slash = isoDate.replace(/-/g, '/');
+  const ymd = isoDate.replace(/-/g, '');
+  const balance = await fetchJsonWithRetry(
+    `https://www.tpex.org.tw/www/zh-tw/margin/balance?date=${slash}&response=json`,
+    TPEX_BALANCE_TIMEOUT_MS
+  );
+  const table = balance?.tables?.[0];
+  if (!balance || String(balance.date) !== ymd || !table || !Array.isArray(table.data) || table.data.length === 0) return null;
+  const amtRow = (Array.isArray(table.summary) ? table.summary : []).find(r => Array.isArray(r) && String(r[1]).includes('融資金'));
+  const totalAmtThousand = parseNum(amtRow?.[6]);
+  if (!Number.isFinite(totalAmtThousand) || totalAmtThousand <= 0) return null;
 
-    const marginLots = parseNum(row.MarginPurchaseBalance ?? row['資餘額']);
-    const marginAmtThousand = parseNum(row.MarginPurchaseAmount ?? row['資餘額金額'] ?? row['融資金額']);
-
-    if (!Number.isFinite(marginLots) || marginLots <= 0) continue;
-    if (!Number.isFinite(marginAmtThousand) || marginAmtThousand <= 0) continue;
-
-    const collateralValue = info.close * marginLots * 1000;
-    const marginAmtNtd = marginAmtThousand * 1000;
-    const ratioPct = (collateralValue / marginAmtNtd) * 100;
-
-    if (Number.isFinite(ratioPct) && ratioPct > 50 && ratioPct < 500) {
-      ratios.push(ratioPct);
+  await sleep(REQUEST_GAP_MS);
+  const quotes = await fetchJsonWithRetry(
+    `https://www.tpex.org.tw/www/zh-tw/afterTrading/dailyQuotes?date=${slash}&response=json`,
+    TPEX_QUOTES_TIMEOUT_MS
+  );
+  if (!quotes || String(quotes.date) !== ymd || !Array.isArray(quotes.tables)) return null;
+  const closeByCode = new Map();
+  let quoteRows = 0;
+  for (const t of quotes.tables) {
+    if (!Array.isArray(t?.fields) || t.fields[0] !== '代號' || !Array.isArray(t.data)) continue;
+    for (const row of t.data) {
+      closeByCode.set(String(row[0]).trim(), parseNum(row[2]));
+      quoteRows++;
     }
   }
+  if (quoteRows === 0) return null;
 
-  if (ratios.length === 0) return null;
-  const avg = ratios.reduce((acc, v) => acc + v, 0) / ratios.length;
-  return {
-    ratio: Number(avg.toFixed(1)),
-    validCount: ratios.length
-  };
+  let collateral = 0;
+  let validCount = 0;
+  for (const row of table.data) {
+    const code = String(row[0]).trim();
+    const lots = parseNum(row[6]);
+    const close = closeByCode.get(code);
+    if (!Number.isFinite(lots) || lots <= 0) continue;
+    if (!Number.isFinite(close) || close <= 0) continue;
+    collateral += close * lots * 1000;
+    validCount++;
+  }
+  if (validCount === 0) return null;
+  const ratio = (collateral / (totalAmtThousand * 1000)) * 100;
+  if (!isSaneRatio(ratio)) {
+    console.warn(`[WARN] TPEx ${isoDate} ratio ${ratio} outside (${MARGIN_RATIO_MIN}, ${MARGIN_RATIO_MAX}); skipped.`);
+    return null;
+  }
+  return { date: isoDate, ratio, validCount };
+}
+
+// 依序往回找最近 2 個有效交易日（循序請求，避免被交易所限流）
+async function findLatestTwoDays(label, computeDay) {
+  const found = [];
+  for (const isoDate of candidateWeekdays()) {
+    const day = await computeDay(isoDate);
+    await sleep(REQUEST_GAP_MS);
+    if (!day) {
+      console.log(`[${label}] ${isoDate}: no trading data, skipped.`);
+      continue;
+    }
+    console.log(`[${label}] ${isoDate}: ratio ${day.ratio.toFixed(4)}% (${day.validCount} stocks)`);
+    found.push(day);
+    if (found.length >= MARGIN_REQUIRED_DAYS) break;
+  }
+  if (found.length < MARGIN_REQUIRED_DAYS) {
+    throw new Error(`${label}: only ${found.length} valid trading day(s) within ${MARGIN_LOOKBACK_DAYS} days`);
+  }
+  return { latest: found[0], prev: found[1] };
 }
 
 // ---------------------------------------------------------------------------
@@ -320,6 +391,7 @@ async function updateSpxSnapshot(snapshot) {
   }
 }
 
+
 async function main() {
   let snapshot = {};
   try {
@@ -333,35 +405,36 @@ async function main() {
   });
 
   const [twseRes, tpexRes] = await Promise.all([
-    computeTwse0050MarginRatio().catch(err => {
-      console.warn('[WARN] TWSE 0050 margin fetch failed:', err.message);
+    findLatestTwoDays('TWSE', computeTwseDay).catch(err => {
+      console.warn('[WARN] TWSE whole-market margin failed; keeping existing marginRatio/prevMarginRatio:', err.message);
       return null;
     }),
-    computeTpexTop100MarginRatio().catch(err => {
-      console.warn('[WARN] TPEx Top 100 margin fetch failed:', err.message);
+    findLatestTwoDays('TPEx', computeTpexDay).catch(err => {
+      console.warn('[WARN] TPEx whole-market margin failed; keeping existing otcMarginRatio/prevOtcMarginRatio:', err.message);
       return null;
     })
   ]);
 
-  const todayStr = new Date().toISOString().slice(0, 10);
-  const lastUpdatedDate = snapshot.marginMeta?.updatedAt ? String(snapshot.marginMeta.updatedAt).slice(0, 10) : '';
+  const prevMeta = snapshot.marginMeta && typeof snapshot.marginMeta === 'object' ? snapshot.marginMeta : {};
 
   if (twseRes) {
-    if (typeof snapshot.marginRatio === 'number' && Number.isFinite(snapshot.marginRatio) && lastUpdatedDate && lastUpdatedDate !== todayStr) {
-      snapshot.prevMarginRatio = snapshot.marginRatio;
-    }
-    snapshot.marginRatio = twseRes.ratio;
+    snapshot.marginRatio = round1(twseRes.latest.ratio);
+    snapshot.prevMarginRatio = round1(twseRes.prev.ratio);
   }
   if (tpexRes) {
-    if (typeof snapshot.otcMarginRatio === 'number' && Number.isFinite(snapshot.otcMarginRatio) && lastUpdatedDate && lastUpdatedDate !== todayStr) {
-      snapshot.prevOtcMarginRatio = snapshot.otcMarginRatio;
-    }
-    snapshot.otcMarginRatio = tpexRes.ratio;
+    snapshot.otcMarginRatio = round1(tpexRes.latest.ratio);
+    snapshot.prevOtcMarginRatio = round1(tpexRes.prev.ratio);
   }
+
   snapshot.marginMeta = {
     updatedAt: new Date().toISOString(),
-    twse0050ValidCount: twseRes?.validCount ?? snapshot.marginMeta?.twse0050ValidCount ?? 0,
-    tpexTop100ValidCount: tpexRes?.validCount ?? snapshot.marginMeta?.tpexTop100ValidCount ?? 0
+    method: 'official-whole-market',
+    twseTradeDate: twseRes ? twseRes.latest.date : (prevMeta.twseTradeDate ?? null),
+    twsePrevTradeDate: twseRes ? twseRes.prev.date : (prevMeta.twsePrevTradeDate ?? null),
+    twseValidCount: twseRes ? twseRes.latest.validCount : (prevMeta.twseValidCount ?? 0),
+    tpexTradeDate: tpexRes ? tpexRes.latest.date : (prevMeta.tpexTradeDate ?? null),
+    tpexPrevTradeDate: tpexRes ? tpexRes.prev.date : (prevMeta.tpexPrevTradeDate ?? null),
+    tpexValidCount: tpexRes ? tpexRes.latest.validCount : (prevMeta.tpexValidCount ?? 0)
   };
 
   await spxUpdatePromise;
