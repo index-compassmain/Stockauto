@@ -404,11 +404,18 @@ async function updateVixSnapshot(snapshot) {
     const last = series.length ? Number(series[series.length - 1].close) : NaN;
     if (Number.isFinite(last) && last > VIX_MIN && last < VIX_MAX) {
       snapshot.vixClose = Number(last.toFixed(2));
+      // 前一有效交易日收盤：供前端顯示與前日比較（▲/▼）
+      const prev = series.length >= 2 ? Number(series[series.length - 2].close) : NaN;
+      if (Number.isFinite(prev) && prev > VIX_MIN && prev < VIX_MAX) {
+        snapshot.prevVixClose = Number(prev.toFixed(2));
+      } else {
+        console.warn('[WARN] Yahoo ^VIX previous close unavailable or outside (' + VIX_MIN + ', ' + VIX_MAX + '); keeping existing prevVixClose.');
+      }
       return;
     }
-    console.warn('[WARN] Yahoo ^VIX close unavailable or outside (' + VIX_MIN + ', ' + VIX_MAX + '); keeping existing vixClose.');
+    console.warn('[WARN] Yahoo ^VIX close unavailable or outside (' + VIX_MIN + ', ' + VIX_MAX + '); keeping existing vixClose/prevVixClose.');
   } catch (err) {
-    console.warn('[WARN] Yahoo ^VIX fetch failed; keeping existing vixClose:', err.message);
+    console.warn('[WARN] Yahoo ^VIX fetch failed; keeping existing vixClose/prevVixClose:', err.message);
   }
 }
 
@@ -477,7 +484,8 @@ async function main() {
     rspClose: snapshot.rspClose,
     spxSeriesCount: Array.isArray(snapshot.spxSeries) ? snapshot.spxSeries.length : 0,
     spxMeta: snapshot.spxMeta,
-    vixClose: snapshot.vixClose
+    vixClose: snapshot.vixClose,
+    prevVixClose: snapshot.prevVixClose
   });
 }
 
