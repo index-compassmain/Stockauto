@@ -420,6 +420,271 @@ async function updateVixSnapshot(snapshot) {
 }
 
 
+// ---------------------------------------------------------------------------
+// 5. S&P 500 成分股廣度（快線 mm20＝站上 20 日均線比例、慢線 s5fi50＝站上 50 日均線比例）
+//    - 成分股清單：datasets/s-and-p-500-companies CSV → Wikipedia constituents 表格（備援）
+//    - 個股日線：Yahoo Finance v8 chart（query1 → query2），併發池抓取，失敗重試一次
+//    - 以 spxSeries 最新 2 個交易日為基準日對齊，個股必須在基準日當天有有效收盤才列入
+//    - 覆蓋率（20D 與 50D、最新日與前一日）皆需 >= 400 檔且數值在 0～100，否則保留既有廣度欄位
+// ---------------------------------------------------------------------------
+const BREADTH_SOURCE_LABEL = 'S&P 500 成分股實算';
+const BREADTH_MIN_COVERAGE = 400;
+const BREADTH_MIN_TICKERS = 450;
+const BREADTH_MAX_TICKERS = 520;
+const BREADTH_CONCURRENCY = 18;
+const BREADTH_TIMEOUT_MS = 10000;
+const BREADTH_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
+const BREADTH_FIELDS = ['tradeDate', 'labelDate', 'sourceLabel', 'mm20', 'prevMm20', 's5fi50', 'prevS5fi50', 'tvUpdatedAt'];
+
+async function fetchBreadthText(url, timeoutMs = BREADTH_TIMEOUT_MS) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      signal: controller.signal,
+      headers: { 'User-Agent': BREADTH_UA, 'Accept': 'text/csv,application/json,text/html,*/*' }
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status + ' for ' + url);
+    return await res.text();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function normalizeYahooSymbol(sym) {
+  return String(sym || '').trim().toUpperCase().replace(/\./g, '-');
+}
+
+function parseCsvLine(line) {
+  const out = [];
+  let cur = '';
+  let quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (quoted) {
+      if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+      else if (ch === '"') quoted = false;
+      else cur += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ',') { out.push(cur); cur = ''; }
+    else cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+
+function parseConstituentsCsv(text) {
+  const lines = String(text || '').replace(/^\uFEFF/, '').trim().split(/\r?\n/);
+  if (!lines.length || !/^symbol\b/i.test(lines[0].trim())) return [];
+  return lines.slice(1).map(l => parseCsvLine(l)[0]).filter(Boolean);
+}
+
+function parseWikipediaConstituents(html) {
+  const h = String(html || '');
+  const start = h.indexOf('id="constituents"');
+  if (start < 0) return [];
+  const end = h.indexOf('</table>', start);
+  const table = h.slice(start, end < 0 ? undefined : end);
+  const rows = table.match(/<tr[\s\S]*?<\/tr>/g) || [];
+  const out = [];
+  for (const row of rows.slice(1)) {
+    const cell = row.match(/<td[^>]*>([\s\S]*?)<\/td>/);
+    if (!cell) continue;
+    const sym = cell[1].replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').trim();
+    if (sym) out.push(sym);
+  }
+  return out;
+}
+
+function cleanTickerList(list) {
+  const set = new Set();
+  for (const raw of list || []) {
+    const s = normalizeYahooSymbol(raw);
+    if (/^[A-Z][A-Z0-9-]{0,9}$/.test(s)) set.add(s);
+  }
+  return Array.from(set);
+}
+
+async function fetchSp500Constituents() {
+  const sources = [
+    ['datasets/s-and-p-500-companies CSV', 'https://raw.githubusercontent.com/datasets/s-and-p-500-companies/main/data/constituents.csv', parseConstituentsCsv],
+    ['Wikipedia constituents', 'https://en.wikipedia.org/wiki/List_of_S%26P_500_companies', parseWikipediaConstituents]
+  ];
+  const errors = [];
+  for (const [name, url, parser] of sources) {
+    try {
+      const tickers = cleanTickerList(parser(await fetchBreadthText(url, 15000)));
+      if (tickers.length >= BREADTH_MIN_TICKERS && tickers.length <= BREADTH_MAX_TICKERS) {
+        return { tickers, source: name };
+      }
+      errors.push(name + ': unexpected ticker count ' + tickers.length);
+    } catch (err) {
+      errors.push(name + ': ' + err.message);
+    }
+  }
+  throw new Error('S&P 500 constituent list unavailable (' + errors.join('; ') + ')');
+}
+
+function parseYahooClosesByDate(json) {
+  const result = json?.chart?.result?.[0];
+  if (!result || !Array.isArray(result.timestamp)) return null;
+  const closes = result?.indicators?.quote?.[0]?.close;
+  if (!Array.isArray(closes)) return null;
+  const offsetSec = Number(result?.meta?.gmtoffset) || 0;
+  const map = new Map();
+  for (let i = 0; i < result.timestamp.length; i++) {
+    const c = closes[i];
+    if (typeof c !== 'number' || !Number.isFinite(c) || c <= 0 || !result.timestamp[i]) continue;
+    map.set(isoDateInExchangeTz(result.timestamp[i], offsetSec), c);
+  }
+  return map;
+}
+
+async function fetchConstituentCloses(symbol) {
+  const hosts = ['query1', 'query2', 'query1'];
+  let lastErr = null;
+  for (let attempt = 0; attempt < hosts.length; attempt++) {
+    if (attempt > 0) await sleep(attempt === 1 ? 300 : 1200);
+    const url = 'https://' + hosts[attempt] + '.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(symbol) + '?range=6mo&interval=1d';
+    try {
+      const map = parseYahooClosesByDate(JSON.parse(await fetchBreadthText(url)));
+      if (map && map.size) return map;
+      lastErr = new Error('empty series');
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw lastErr || new Error('unavailable');
+}
+
+async function fetchAllConstituentCloses(tickers) {
+  const closes = new Map();
+  const failed = [];
+  let next = 0;
+  const workers = Array.from({ length: Math.min(BREADTH_CONCURRENCY, tickers.length) }, async () => {
+    while (next < tickers.length) {
+      const sym = tickers[next++];
+      try {
+        closes.set(sym, await fetchConstituentCloses(sym));
+      } catch (err) {
+        failed.push(sym);
+      }
+    }
+  });
+  await Promise.all(workers);
+  return { closes, failed };
+}
+
+// 個股在 targetDate 當天須有有效收盤；SMA 取截至 targetDate（含）的最後 N 筆有效收盤
+function computeBreadthForDate(closesBySymbol, targetDate) {
+  let above20 = 0, total20 = 0, above50 = 0, total50 = 0;
+  for (const map of closesBySymbol.values()) {
+    if (!map.has(targetDate)) continue;
+    const series = Array.from(map.entries())
+      .filter(([d]) => d <= targetDate)
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([, c]) => c);
+    const last = series[series.length - 1];
+    if (series.length >= 20) {
+      const sma20 = series.slice(-20).reduce((s, v) => s + v, 0) / 20;
+      total20++;
+      if (last > sma20) above20++;
+    }
+    if (series.length >= 50) {
+      const sma50 = series.slice(-50).reduce((s, v) => s + v, 0) / 50;
+      total50++;
+      if (last > sma50) above50++;
+    }
+  }
+  const pct = (a, t) => (t > 0 ? Number(((a / t) * 100).toFixed(2)) : null);
+  return { date: targetDate, mm20: pct(above20, total20), s5fi50: pct(above50, total50), above20, total20, above50, total50 };
+}
+
+function spxSeriesDates(snapshot) {
+  const raw = Array.isArray(snapshot.spxSeries) ? snapshot.spxSeries : [];
+  const set = new Set();
+  for (const item of raw) {
+    const d = String((Array.isArray(item) ? item[0] : (item?.date || item?.tradeDate)) || '').trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(d)) set.add(d);
+  }
+  return Array.from(set).sort();
+}
+
+function isBreadthPct(v) {
+  return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100;
+}
+
+async function updateBreadthSnapshot(snapshot, spxReadyPromise) {
+  const t0 = Date.now();
+  const before = {};
+  for (const k of BREADTH_FIELDS) before[k] = snapshot[k];
+  const keepExisting = (reason) => {
+    for (const k of BREADTH_FIELDS) {
+      if (before[k] === undefined) delete snapshot[k];
+      else snapshot[k] = before[k];
+    }
+    console.warn('[WARN] S&P 500 breadth not updated; keeping existing ' + BREADTH_FIELDS.join('/') + ' (tradeDate ' + (before.tradeDate ?? 'n/a') + '): ' + reason);
+  };
+  try {
+    // 成分股清單與個股日線可與其他抓取並行；基準日需等 spxSeries 更新完成
+    const fetched = (async () => {
+      const list = await fetchSp500Constituents();
+      const data = await fetchAllConstituentCloses(list.tickers);
+      return { list, data };
+    })();
+    fetched.catch(() => {});
+    await spxReadyPromise;
+    const dates = spxSeriesDates(snapshot);
+    if (dates.length < 2) throw new Error('spxSeries has fewer than 2 trading dates');
+    const latestDate = dates[dates.length - 1];
+    const prevDate = dates[dates.length - 2];
+
+    const { list, data } = await fetched;
+    if (data.failed.length) console.warn('[WARN] Breadth: ' + data.failed.length + ' constituent(s) failed to fetch: ' + data.failed.slice(0, 20).join(', '));
+
+    const latest = computeBreadthForDate(data.closes, latestDate);
+    const prev = computeBreadthForDate(data.closes, prevDate);
+    const coverage = {
+      latest20: latest.total20, latest50: latest.total50,
+      prev20: prev.total20, prev50: prev.total50
+    };
+    const lowCoverage = Object.entries(coverage).filter(([, n]) => n < BREADTH_MIN_COVERAGE);
+    if (lowCoverage.length) {
+      throw new Error('coverage below ' + BREADTH_MIN_COVERAGE + ': ' + JSON.stringify(coverage) + ' (' + latestDate + ' / ' + prevDate + ')');
+    }
+    const values = [latest.mm20, prev.mm20, latest.s5fi50, prev.s5fi50];
+    if (!values.every(isBreadthPct)) throw new Error('breadth value outside 0..100: ' + JSON.stringify(values));
+
+    snapshot.tradeDate = latestDate;
+    snapshot.labelDate = latestDate.slice(5).replace('-', '/');
+    snapshot.sourceLabel = BREADTH_SOURCE_LABEL;
+    snapshot.mm20 = latest.mm20;
+    snapshot.prevMm20 = prev.mm20;
+    snapshot.s5fi50 = latest.s5fi50;
+    snapshot.prevS5fi50 = prev.s5fi50;
+    snapshot.tvUpdatedAt = new Date().toISOString();
+    snapshot.breadthMeta = {
+      tradeDate: latestDate,
+      prevTradeDate: prevDate,
+      count20: latest.total20,
+      count50: latest.total50,
+      prevCount20: prev.total20,
+      prevCount50: prev.total50,
+      above20: latest.above20,
+      above50: latest.above50,
+      totalTickers: list.tickers.length,
+      fetchedTickers: data.closes.size,
+      failedTickers: data.failed.length,
+      listSource: list.source,
+      method: 'S&P 500 constituents close > SMA20 / SMA50 (unadjusted daily close)',
+      elapsedMs: Date.now() - t0
+    };
+    console.log('[Breadth] ' + latestDate + ': mm20 ' + latest.mm20 + '% (' + latest.above20 + '/' + latest.total20 + '), s5fi50 ' + latest.s5fi50 + '% (' + latest.above50 + '/' + latest.total50 + '); prev ' + prevDate + ': mm20 ' + prev.mm20 + '%, s5fi50 ' + prev.s5fi50 + '%; tickers ' + list.tickers.length + ' from ' + list.source + '; ' + (Date.now() - t0) + ' ms');
+  } catch (err) {
+    keepExisting(err.message);
+  }
+}
+
 async function main() {
   let snapshot = {};
   try {
@@ -435,6 +700,9 @@ async function main() {
   const vixUpdatePromise = updateVixSnapshot(snapshot).catch(err => {
     console.warn('[WARN] VIX snapshot update failed; keeping existing vixClose:', err.message);
   });
+
+  // 廣度：成分股抓取與融資／標普並行，基準日等標普序列更新後再對齊
+  const breadthUpdatePromise = updateBreadthSnapshot(snapshot, spxUpdatePromise);
 
   const [twseRes, tpexRes] = await Promise.all([
     findLatestTwoDays('TWSE', computeTwseDay).catch(err => {
@@ -471,6 +739,7 @@ async function main() {
 
   await spxUpdatePromise;
   await vixUpdatePromise;
+  await breadthUpdatePromise;
 
   await fs.mkdir(path.dirname(SNAPSHOT_PATH), { recursive: true });
   await fs.writeFile(SNAPSHOT_PATH, JSON.stringify(snapshot, null, 2) + '\n', 'utf8');
@@ -485,7 +754,15 @@ async function main() {
     spxSeriesCount: Array.isArray(snapshot.spxSeries) ? snapshot.spxSeries.length : 0,
     spxMeta: snapshot.spxMeta,
     vixClose: snapshot.vixClose,
-    prevVixClose: snapshot.prevVixClose
+    prevVixClose: snapshot.prevVixClose,
+    tradeDate: snapshot.tradeDate,
+    labelDate: snapshot.labelDate,
+    sourceLabel: snapshot.sourceLabel,
+    mm20: snapshot.mm20,
+    prevMm20: snapshot.prevMm20,
+    s5fi50: snapshot.s5fi50,
+    prevS5fi50: snapshot.prevS5fi50,
+    breadthMeta: snapshot.breadthMeta
   });
 }
 
