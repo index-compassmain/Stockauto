@@ -410,9 +410,14 @@
   "rspClose": 217.85,
   "tvUpdatedAt": "2026-12-09T13:34:13.588Z",
   "marginMeta": {
-    "updatedAt": "2026-12-26T11:17:06.895Z",
-    "twse0050ValidCount": 0,
-    "tpexTop100ValidCount": 0
+    "updatedAt": "2026-12-26T12:00:36.434Z",
+    "method": "official-whole-market",
+    "twseTradeDate": "2026-12-24",
+    "twsePrevTradeDate": "2026-12-23",
+    "twseValidCount": 1244,
+    "tpexTradeDate": "2026-12-24",
+    "tpexPrevTradeDate": "2026-12-23",
+    "tpexValidCount": 820
   },
   "spxSeries": [
     {
@@ -3217,9 +3222,13 @@
     }
   ],
   "spxMeta": {
-    "updatedAt": "2026-12-26T11:17:20.373Z",
+    "updatedAt": "2026-12-26T12:00:41.040Z",
     "latestDate": "2026-12-24",
     "source": "Yahoo ^GSPC",
     "count": 400
-  }
+  },
+  "marginRatio": 154.5,
+  "prevMarginRatio": 151.7,
+  "otcMarginRatio": 149.3,
+  "prevOtcMarginRatio": 147.8
 }
