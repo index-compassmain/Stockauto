@@ -1,5 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import tls from 'node:tls';
+import crypto from 'node:crypto';
 
 const SNAPSHOT_PATH = path.resolve('data/market-snapshot.json');
 
@@ -614,6 +616,189 @@ function isBreadthPct(v) {
   return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100;
 }
 
+
+// ---------------------------------------------------------------------------
+// 5a. TradingView 公開圖表資料（免登入）：INDEX:MMTW（快線）與 INDEX:S5FI（慢線）日線收盤
+//    - TradingView 的 INDEX:MMTW / INDEX:S5FI 上游為 Barchart；Barchart 網頁與 proxies 對伺服器請求回 WAF challenge / 403
+//    - 公開 symbol 頁 HTML 只內嵌最新一根 daily_bar（無前一日），歷史日線由 TradingView 公開 chart websocket 提供
+//    - 以 node:tls 手寫最小 WebSocket 客戶端，Node 20 可用、零外部套件、不需登入（unauthorized_user_token）
+// ---------------------------------------------------------------------------
+const TV_WS_HOST = 'data.tradingview.com';
+const TV_WS_TIMEOUT_MS = 20000;
+const TV_SOURCE_LABEL = 'TradingView MMTW / S5FI';
+
+function fetchTradingViewDailyBars(symbol, bars = 15, timeoutMs = TV_WS_TIMEOUT_MS) {
+  return new Promise((resolve, reject) => {
+    const key = crypto.randomBytes(16).toString('base64');
+    const sock = tls.connect({ host: TV_WS_HOST, port: 443, servername: TV_WS_HOST });
+    let handshakeDone = false;
+    let buf = Buffer.alloc(0);
+    let fragments = [];
+    let msgBuf = '';
+    let settled = false;
+    const finish = (err, val) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      sock.destroy();
+      if (err) reject(err); else resolve(val);
+    };
+    const timer = setTimeout(() => finish(new Error('TradingView websocket timeout for ' + symbol)), timeoutMs);
+
+    const encodeFrame = (text) => {
+      const payload = Buffer.from(text);
+      const mask = crypto.randomBytes(4);
+      let header;
+      if (payload.length < 126) {
+        header = Buffer.alloc(2);
+        header[1] = 0x80 | payload.length;
+      } else if (payload.length < 65536) {
+        header = Buffer.alloc(4);
+        header[1] = 0x80 | 126;
+        header.writeUInt16BE(payload.length, 2);
+      } else {
+        header = Buffer.alloc(10);
+        header[1] = 0x80 | 127;
+        header.writeBigUInt64BE(BigInt(payload.length), 2);
+      }
+      header[0] = 0x81;
+      const masked = Buffer.alloc(payload.length);
+      for (let i = 0; i < payload.length; i++) masked[i] = payload[i] ^ mask[i % 4];
+      return Buffer.concat([header, mask, masked]);
+    };
+    const send = (m, p) => {
+      const s = JSON.stringify({ m, p });
+      sock.write(encodeFrame('~m~' + s.length + '~m~' + s));
+    };
+
+    const handleText = (text) => {
+      msgBuf += text;
+      const re = /~m~(\d+)~m~/g;
+      const starts = [];
+      let m;
+      while ((m = re.exec(msgBuf))) starts.push({ idx: m.index, len: Number(m[1]), head: m[0].length });
+      const chunks = [];
+      let consumed = 0;
+      for (const s of starts) {
+        const start = s.idx + s.head;
+        if (msgBuf.length < start + s.len) break;
+        chunks.push(msgBuf.slice(start, start + s.len));
+        consumed = start + s.len;
+      }
+      msgBuf = msgBuf.slice(consumed);
+      for (const p of chunks) {
+        if (p.startsWith('~h~')) { sock.write(encodeFrame(p)); continue; }
+        let j;
+        try { j = JSON.parse(p); } catch (_) { continue; }
+        if (['symbol_error', 'series_error', 'critical_error', 'protocol_error'].includes(j.m)) {
+          finish(new Error('TradingView error for ' + symbol + ': ' + p.slice(0, 200)));
+          return;
+        }
+        if (j.m === 'timescale_update' || j.m === 'du') {
+          const series = j.p && j.p[1] && j.p[1].sds_1 && j.p[1].sds_1.s;
+          if (Array.isArray(series) && series.length) {
+            const out = series.map(b => ({
+              date: new Date(Number(b.v[0]) * 1000).toISOString().slice(0, 10),
+              close: Number(b.v[4])
+            }));
+            finish(null, out);
+            return;
+          }
+        }
+      }
+    };
+
+    sock.on('secureConnect', () => {
+      sock.write(
+        'GET /socket.io/websocket?from=chart%2F&type=chart HTTP/1.1\r\n' +
+        'Host: ' + TV_WS_HOST + '\r\n' +
+        'Upgrade: websocket\r\n' +
+        'Connection: Upgrade\r\n' +
+        'Sec-WebSocket-Key: ' + key + '\r\n' +
+        'Sec-WebSocket-Version: 13\r\n' +
+        'Origin: https://www.tradingview.com\r\n' +
+        'User-Agent: ' + BREADTH_UA + '\r\n\r\n'
+      );
+    });
+    sock.on('data', (chunk) => {
+      buf = Buffer.concat([buf, chunk]);
+      if (!handshakeDone) {
+        const idx = buf.indexOf('\r\n\r\n');
+        if (idx < 0) return;
+        const head = buf.slice(0, idx).toString();
+        if (!/^HTTP\/1\.1 101/.test(head)) {
+          finish(new Error('TradingView websocket handshake failed: ' + head.split('\r\n')[0]));
+          return;
+        }
+        handshakeDone = true;
+        buf = buf.slice(idx + 4);
+        const cs = 'cs_' + crypto.randomBytes(6).toString('hex');
+        send('set_auth_token', ['unauthorized_user_token']);
+        send('chart_create_session', [cs, '']);
+        send('resolve_symbol', [cs, 'sym_1', '=' + JSON.stringify({ symbol, adjustment: 'splits' })]);
+        send('create_series', [cs, 'sds_1', 's1', 'sym_1', '1D', bars, '']);
+      }
+      while (buf.length >= 2) {
+        const b0 = buf[0];
+        const b1 = buf[1];
+        const fin = (b0 & 0x80) !== 0;
+        const opcode = b0 & 0x0f;
+        const masked = (b1 & 0x80) !== 0;
+        let len = b1 & 0x7f;
+        let off = 2;
+        if (len === 126) { if (buf.length < 4) return; len = buf.readUInt16BE(2); off = 4; }
+        else if (len === 127) { if (buf.length < 10) return; len = Number(buf.readBigUInt64BE(2)); off = 10; }
+        const maskLen = masked ? 4 : 0;
+        if (buf.length < off + maskLen + len) return;
+        let payload = buf.slice(off + maskLen, off + maskLen + len);
+        if (masked) {
+          const mk = buf.slice(off, off + 4);
+          payload = Buffer.from(payload.map((v, i) => v ^ mk[i % 4]));
+        }
+        buf = buf.slice(off + maskLen + len);
+        if (opcode === 0x8) { finish(new Error('TradingView websocket closed before series for ' + symbol)); return; }
+        if (opcode === 0x9) {
+          // pong
+          const pong = encodeFrame(payload.toString('utf8'));
+          pong[0] = 0x8a;
+          sock.write(pong);
+          continue;
+        }
+        if (opcode === 0x1 || opcode === 0x0 || opcode === 0x2) {
+          fragments.push(payload);
+          if (fin) {
+            handleText(Buffer.concat(fragments).toString('utf8'));
+            fragments = [];
+          }
+        }
+      }
+    });
+    sock.on('error', (e) => finish(e));
+    sock.on('close', () => finish(new Error('TradingView socket closed before series for ' + symbol)));
+  });
+}
+
+function pickTvClose(bars, date, symbol) {
+  const bar = bars.find(b => b.date === date);
+  if (!bar) throw new Error(symbol + ' has no daily bar for ' + date);
+  const v = Number(Number(bar.close).toFixed(2));
+  if (!isBreadthPct(v)) throw new Error(symbol + ' close outside 0..100 on ' + date + ': ' + bar.close);
+  return v;
+}
+
+async function fetchTradingViewBreadth(latestDate, prevDate) {
+  const [mmtw, s5fi] = await Promise.all([
+    fetchTradingViewDailyBars('INDEX:MMTW', 15),
+    fetchTradingViewDailyBars('INDEX:S5FI', 15)
+  ]);
+  return {
+    mm20: pickTvClose(mmtw, latestDate, 'INDEX:MMTW'),
+    prevMm20: pickTvClose(mmtw, prevDate, 'INDEX:MMTW'),
+    s5fi50: pickTvClose(s5fi, latestDate, 'INDEX:S5FI'),
+    prevS5fi50: pickTvClose(s5fi, prevDate, 'INDEX:S5FI')
+  };
+}
+
 async function updateBreadthSnapshot(snapshot, spxReadyPromise) {
   const t0 = Date.now();
   const before = {};
@@ -627,59 +812,39 @@ async function updateBreadthSnapshot(snapshot, spxReadyPromise) {
   };
   try {
     // 成分股清單與個股日線可與其他抓取並行；基準日需等 spxSeries 更新完成
-    const fetched = (async () => {
-      const list = await fetchSp500Constituents();
-      const data = await fetchAllConstituentCloses(list.tickers);
-      return { list, data };
-    })();
-    fetched.catch(() => {});
     await spxReadyPromise;
     const dates = spxSeriesDates(snapshot);
     if (dates.length < 2) throw new Error('spxSeries has fewer than 2 trading dates');
     const latestDate = dates[dates.length - 1];
     const prevDate = dates[dates.length - 2];
 
-    const { list, data } = await fetched;
-    if (data.failed.length) console.warn('[WARN] Breadth: ' + data.failed.length + ' constituent(s) failed to fetch: ' + data.failed.slice(0, 20).join(', '));
-
-    const latest = computeBreadthForDate(data.closes, latestDate);
-    const prev = computeBreadthForDate(data.closes, prevDate);
-    const coverage = {
-      latest20: latest.total20, latest50: latest.total50,
-      prev20: prev.total20, prev50: prev.total50
-    };
-    const lowCoverage = Object.entries(coverage).filter(([, n]) => n < BREADTH_MIN_COVERAGE);
-    if (lowCoverage.length) {
-      throw new Error('coverage below ' + BREADTH_MIN_COVERAGE + ': ' + JSON.stringify(coverage) + ' (' + latestDate + ' / ' + prevDate + ')');
+    // 主要來源：TradingView INDEX:MMTW / INDEX:S5FI（與朋友的 TradingView Data window 同口徑）
+    try {
+      const tv = await fetchTradingViewBreadth(latestDate, prevDate);
+      snapshot.tradeDate = latestDate;
+      snapshot.labelDate = latestDate.slice(5).replace('-', '/');
+      snapshot.sourceLabel = TV_SOURCE_LABEL;
+      snapshot.mm20 = tv.mm20;
+      snapshot.prevMm20 = tv.prevMm20;
+      snapshot.s5fi50 = tv.s5fi50;
+      snapshot.prevS5fi50 = tv.prevS5fi50;
+      snapshot.tvUpdatedAt = new Date().toISOString();
+      snapshot.breadthMeta = {
+        tradeDate: latestDate,
+        prevTradeDate: prevDate,
+        method: 'TradingView public chart daily close: INDEX:MMTW (percent above 20-day MA) / INDEX:S5FI (S&P 500 percent above 50-day MA)',
+        source: 'TradingView (Barchart upstream), no login',
+        elapsedMs: Date.now() - t0
+      };
+      console.log('[Breadth] ' + latestDate + ': MMTW ' + tv.mm20 + '%, S5FI ' + tv.s5fi50 + '%; prev ' + prevDate + ': MMTW ' + tv.prevMm20 + '%, S5FI ' + tv.prevS5fi50 + '%; source ' + TV_SOURCE_LABEL + '; ' + (Date.now() - t0) + ' ms');
+      return;
+    } catch (tvErr) {
+      console.warn('[WARN] TradingView MMTW/S5FI unavailable: ' + tvErr.message);
+      // 快線不可用 S&P 500 成分股 20 日比例（S5TW 口徑）代替 MMTW，因此 TradingView 失敗時保留既有廣度欄位。
+      keepExisting('TradingView MMTW/S5FI failed: ' + tvErr.message);
+      return;
     }
-    const values = [latest.mm20, prev.mm20, latest.s5fi50, prev.s5fi50];
-    if (!values.every(isBreadthPct)) throw new Error('breadth value outside 0..100: ' + JSON.stringify(values));
 
-    snapshot.tradeDate = latestDate;
-    snapshot.labelDate = latestDate.slice(5).replace('-', '/');
-    snapshot.sourceLabel = BREADTH_SOURCE_LABEL;
-    snapshot.mm20 = latest.mm20;
-    snapshot.prevMm20 = prev.mm20;
-    snapshot.s5fi50 = latest.s5fi50;
-    snapshot.prevS5fi50 = prev.s5fi50;
-    snapshot.tvUpdatedAt = new Date().toISOString();
-    snapshot.breadthMeta = {
-      tradeDate: latestDate,
-      prevTradeDate: prevDate,
-      count20: latest.total20,
-      count50: latest.total50,
-      prevCount20: prev.total20,
-      prevCount50: prev.total50,
-      above20: latest.above20,
-      above50: latest.above50,
-      totalTickers: list.tickers.length,
-      fetchedTickers: data.closes.size,
-      failedTickers: data.failed.length,
-      listSource: list.source,
-      method: 'S&P 500 constituents close > SMA20 / SMA50 (unadjusted daily close)',
-      elapsedMs: Date.now() - t0
-    };
-    console.log('[Breadth] ' + latestDate + ': mm20 ' + latest.mm20 + '% (' + latest.above20 + '/' + latest.total20 + '), s5fi50 ' + latest.s5fi50 + '% (' + latest.above50 + '/' + latest.total50 + '); prev ' + prevDate + ': mm20 ' + prev.mm20 + '%, s5fi50 ' + prev.s5fi50 + '%; tickers ' + list.tickers.length + ' from ' + list.source + '; ' + (Date.now() - t0) + ' ms');
   } catch (err) {
     keepExisting(err.message);
   }
