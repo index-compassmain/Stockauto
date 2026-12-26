@@ -401,16 +401,16 @@
   ],
   "tradeDate": "2026-12-24",
   "labelDate": "12/24",
-  "sourceLabel": "S&P 500 成分股實算",
-  "prevMm20": 50.1,
-  "mm20": 62.43,
-  "prevS5fi50": 46.12,
-  "s5fi50": 52.29,
+  "sourceLabel": "TradingView MMTW / S5FI",
+  "prevMm20": 44.68,
+  "mm20": 51.41,
+  "prevS5fi50": 45.12,
+  "s5fi50": 52.28,
   "spxClose": 7430.93,
   "rspClose": 217.85,
-  "tvUpdatedAt": "2026-12-26T16:34:11.810Z",
+  "tvUpdatedAt": "2026-12-26T16:57:37.185Z",
   "marginMeta": {
-    "updatedAt": "2026-12-26T16:34:03.020Z",
+    "updatedAt": "2026-12-26T16:57:35.257Z",
     "method": "official-whole-market",
     "twseTradeDate": "2026-12-24",
     "twsePrevTradeDate": "2026-12-23",
@@ -3222,7 +3222,7 @@
     }
   ],
   "spxMeta": {
-    "updatedAt": "2026-12-26T16:34:11.793Z",
+    "updatedAt": "2026-12-26T16:57:36.980Z",
     "latestDate": "2026-12-24",
     "source": "Yahoo ^GSPC",
     "count": 400
@@ -3236,17 +3236,8 @@
   "breadthMeta": {
     "tradeDate": "2026-12-24",
     "prevTradeDate": "2026-12-23",
-    "count20": 503,
-    "count50": 503,
-    "prevCount20": 503,
-    "prevCount50": 503,
-    "above20": 314,
-    "above50": 263,
-    "totalTickers": 503,
-    "fetchedTickers": 503,
-    "failedTickers": 0,
-    "listSource": "datasets/s-and-p-500-companies CSV",
-    "method": "S&P 500 constituents close > SMA20 / SMA50 (unadjusted daily close)",
-    "elapsedMs": 20017
+    "method": "TradingView public chart daily close: INDEX:MMTW (percent above 20-day MA) / INDEX:S5FI (S&P 500 percent above 50-day MA)",
+    "source": "TradingView (Barchart upstream), no login",
+    "elapsedMs": 20205
   }
 }
