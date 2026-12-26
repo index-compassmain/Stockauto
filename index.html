@@ -1104,6 +1104,7 @@
 
         if (parsedSectors.length > 0) {
           state.flywheel.sectors = parsedSectors;
+          state.flywheel.sectorsFromSnapshot = true;
           if (
             state.flywheel.selectedSectorId &&
             !parsedSectors.some((s) => s.id === state.flywheel.selectedSectorId)
@@ -1406,13 +1407,17 @@
       const ma50 = avg(validSlice, 50);
 
       const ratio = typeof rspSpyRatio === 'number' && Number.isFinite(rspSpyRatio) ? rspSpyRatio : 1.0;
-      const ratioAdj = (ratio - 1) * 120;
+      // 相對比值上限 ±8%，再以 tanh 平滑映射到 (0, 100)
+      const cappedRel = Math.max(-0.08, Math.min(0.08, ratio - 1));
+      const fastDev = ma20 > 0 ? (latest - ma20) / ma20 : 0;
+      const slowDev = ma50 > 0 ? (latest - ma50) / ma50 : 0;
 
-      const rawFast = ma20 > 0 ? 50 + ((latest - ma20) / ma20) * 650 + ratioAdj : 50;
-      const rawSlow = ma50 > 0 ? 50 + ((latest - ma50) / ma50) * 550 + ratioAdj * 0.7 : 50;
-
-      const mm20 = clampBreadthPct(rawFast);
-      const s5fi50 = clampBreadthPct(rawSlow);
+      const smoothBreadth = (score) => {
+        const mapped = 50 + 50 * Math.tanh(score);
+        return Number(Math.min(99.9, Math.max(0.1, mapped)).toFixed(1));
+      };
+      const mm20 = smoothBreadth(fastDev * 13 + cappedRel * 2.4);
+      const s5fi50 = smoothBreadth(slowDev * 11 + cappedRel * 2.4 * 0.7);
       if (mm20 === null || s5fi50 === null) return null;
 
       return {
@@ -1654,7 +1659,7 @@
         spyPrice,
         spxClose: typeof spxClose === 'number' && Number.isFinite(spxClose) ? spxClose : null,
         rspClose: typeof rspClose === 'number' && Number.isFinite(rspClose) ? rspClose : null,
-        sourceLabel: today.isPartial50 ? '序列推估值（S5FI 不足 50 日）' : '序列推估值'
+        sourceLabel: today.isPartial50 ? '近似值（無廣度快照，S5FI 不足 50 日）' : '近似值（無廣度快照）'
       });
 
       return { today, yesterday };
@@ -3048,17 +3053,17 @@
         const prevMOtc = Number(json.prevOtcMarginRatio);
         if (Number.isFinite(m0050) && m0050 > 50 && m0050 < 400) {
           state.twWater.marginRatio = Number(m0050.toFixed(1));
-          if (Number.isFinite(prevM0050) && prevM0050 > 50 && prevM0050 < 400) {
-            state.twWater.prevMarginRatio = Number(prevM0050.toFixed(1));
-          }
+          state.twWater.prevMarginRatio = (Number.isFinite(prevM0050) && prevM0050 > 50 && prevM0050 < 400)
+            ? Number(prevM0050.toFixed(1))
+            : null;
           state.twWater.hasSnapshotMargin = true;
           applied = true;
         }
         if (Number.isFinite(mOtc) && mOtc > 50 && mOtc < 400) {
           state.twWater.otcMarginRatio = Number(mOtc.toFixed(1));
-          if (Number.isFinite(prevMOtc) && prevMOtc > 50 && prevMOtc < 400) {
-            state.twWater.prevOtcMarginRatio = Number(prevMOtc.toFixed(1));
-          }
+          state.twWater.prevOtcMarginRatio = (Number.isFinite(prevMOtc) && prevMOtc > 50 && prevMOtc < 400)
+            ? Number(prevMOtc.toFixed(1))
+            : null;
           state.twWater.hasSnapshotOtcMargin = true;
           applied = true;
         }
@@ -3068,14 +3073,17 @@
       async function fetchAutomatedBreadthSnapshot() {
         const snapshotUrl = window.__BREADTH_SNAPSHOT_URL__ || './data/market-snapshot.json';
         const B_CACHE_KEY = 'index_compass_tv_breadth_v1';
+        let liveSnapshotLoaded = false;
+        const readBreadthField = (v) => (v === null || v === undefined || v === '' ? null : clampBreadthPct(v));
         try {
           const res = await fetchWithTimeout(snapshotUrl, 3500);
           if (res.ok) {
             const json = await res.json();
+            liveSnapshotLoaded = Boolean(json) && typeof json === 'object';
             applySnapshotSectorsToFlywheel(json);
             applySnapshotMarginRatios(json);
-            const mm20 = clampBreadthPct(json?.mm20);
-            const s5fi50 = clampBreadthPct(json?.s5fi50);
+            const mm20 = readBreadthField(json?.mm20);
+            const s5fi50 = readBreadthField(json?.s5fi50);
             if (mm20 !== null && s5fi50 !== null) {
               const normalized = {
                 mm20,
@@ -3094,6 +3102,8 @@
               try { localStorage.setItem(B_CACHE_KEY, JSON.stringify(normalized)); } catch (_) {}
               return normalized;
             }
+            // 快照已載入但沒有廣度：保留剛套用的快照維持率，不以快取覆蓋，廣度交給近似值
+            if (liveSnapshotLoaded) return null;
           }
         } catch (_) {}
 
@@ -3101,9 +3111,18 @@
           const cachedRaw = localStorage.getItem(B_CACHE_KEY);
           if (cachedRaw) {
             const cached = JSON.parse(cachedRaw);
-            applySnapshotMarginRatios(cached);
-            if (typeof cached?.mm20 === 'number' && typeof cached?.s5fi50 === 'number') {
-              return cached;
+            // 只有本次沒有載入快照時，才用快取補上缺少的維持率
+            if (!state.twWater.hasSnapshotMargin || !state.twWater.hasSnapshotOtcMargin) {
+              const cachedMargins = {};
+              if (!state.twWater.hasSnapshotMargin) {
+                cachedMargins.marginRatio = cached?.marginRatio;
+                cachedMargins.prevMarginRatio = cached?.prevMarginRatio;
+              }
+              if (!state.twWater.hasSnapshotOtcMargin) {
+                cachedMargins.otcMarginRatio = cached?.otcMarginRatio;
+                cachedMargins.prevOtcMarginRatio = cached?.prevOtcMarginRatio;
+              }
+              applySnapshotMarginRatios(cachedMargins);
             }
           }
         } catch (_) {}
@@ -3142,16 +3161,19 @@
               if (prevBal > 0 && todayBal > 0) {
                 const balRatio = todayBal / prevBal;
                 const idxChgFactor = officialTwse ? (1 + (officialTwse.chgPct / 100)) : 1;
-                const baseMaint = Number(state.twWater.marginRatio);
+                if (typeof state.twWater.baselineMarginRatio !== 'number' || !Number.isFinite(state.twWater.baselineMarginRatio)) {
+                  state.twWater.baselineMarginRatio = Number(state.twWater.marginRatio);
+                }
+                const baseMaint = state.twWater.baselineMarginRatio;
                 const estMaint = Number((baseMaint * idxChgFactor / Math.pow(balRatio, 0.35)).toFixed(1));
                 if (estMaint > 110 && estMaint < 220) {
+                  // 無快照時僅更新上市估算值；不捏造前日值，上櫃不由上市推算
                   if (!state.twWater.hasSnapshotMargin) {
-                    if (state.twWater.prevMarginRatio === null) state.twWater.prevMarginRatio = baseMaint;
                     state.twWater.marginRatio = estMaint;
+                    state.twWater.prevMarginRatio = null;
                   }
                   if (!state.twWater.hasSnapshotOtcMargin) {
-                    if (state.twWater.prevOtcMarginRatio === null) state.twWater.prevOtcMarginRatio = Number((baseMaint - 3.2).toFixed(1));
-                    state.twWater.otcMarginRatio = Number((estMaint - 3.2).toFixed(1));
+                    state.twWater.prevOtcMarginRatio = null;
                   }
                 }
               }
@@ -3167,9 +3189,13 @@
                 const rawName = String(row[0] || '').replace('類指數', '類').trim();
                 const chgPct = parseFloat(String(row[4] || '').replace(/,/g, ''));
                 if (isNaN(chgPct)) return;
+                if (state.flywheel.sectorsFromSnapshot) return;
                 const matched = state.flywheel.sectors.find(s => s.cat === '上市類股' && rawName.includes(s.name.replace('／居家', '')));
                 if (matched) {
-                  matched.bias10m = Number((matched.bias10m + chgPct * 0.4).toFixed(1));
+                  if (typeof matched.baselineBias10m !== 'number' || !Number.isFinite(matched.baselineBias10m)) {
+                    matched.baselineBias10m = matched.bias10m;
+                  }
+                  matched.bias10m = Number((matched.baselineBias10m + chgPct * 0.4).toFixed(1));
                   matched.isBreakout = chgPct >= 1.8 && matched.bias10m > 0;
                   if (matched.bias10m <= -10) matched.zone = 'ice';
                   else if (matched.bias10m <= -3) matched.zone = 'cold';
@@ -3232,17 +3258,15 @@
           state.fastSlow.spxClose = Number(latestSpx.toFixed(2));
           state.fastSlow.rspClose = latestRspPrice;
 
-          const directBreadth = window.__REAL_BREADTH_DATA__ || autoSnapshot;
-          const hasPinnedRealBreadth =
-            typeof state.fastSlow.mm20 === 'number' && Number.isFinite(state.fastSlow.mm20) &&
-            typeof state.fastSlow.s5fi50 === 'number' && Number.isFinite(state.fastSlow.s5fi50) &&
-            String(state.fastSlow.sourceLabel || '').includes('廣度');
+          const isValidBreadth = (b) => Boolean(b) &&
+            typeof b.mm20 === 'number' && Number.isFinite(b.mm20) &&
+            typeof b.s5fi50 === 'number' && Number.isFinite(b.s5fi50);
+          // 只有 window.__REAL_BREADTH_DATA__ 或本次成功載入的 market-snapshot.json 才算真實廣度
+          const directBreadth = isValidBreadth(window.__REAL_BREADTH_DATA__)
+            ? window.__REAL_BREADTH_DATA__
+            : (isValidBreadth(autoSnapshot) ? autoSnapshot : null);
 
-          if (
-            directBreadth &&
-            typeof directBreadth.mm20 === 'number' && Number.isFinite(directBreadth.mm20) &&
-            typeof directBreadth.s5fi50 === 'number' && Number.isFinite(directBreadth.s5fi50)
-          ) {
+          if (directBreadth) {
             const safeMm20 = clampBreadthPct(directBreadth.mm20);
             const safeS5fi50 = clampBreadthPct(directBreadth.s5fi50);
             updateFastSlowPanel({
@@ -3255,13 +3279,6 @@
               spxClose: typeof directBreadth.spxClose === 'number' ? directBreadth.spxClose : Number(latestSpx.toFixed(2)),
               rspClose: typeof directBreadth.rspClose === 'number' ? directBreadth.rspClose : latestRspPrice,
               sourceLabel: directBreadth.sourceLabel || '真實廣度'
-            });
-          } else if (hasPinnedRealBreadth) {
-            updateFastSlowPanel({
-              asOfDate: state.fastSlow.asOfDate || latestMd,
-              spyPrice: latestSpyPrice,
-              spxClose: Number(latestSpx.toFixed(2)),
-              rspClose: latestRspPrice
             });
           } else {
             syncFastSlowFromCloses(spxCloses, {
@@ -3342,14 +3359,6 @@
 
         if (vixData && typeof vixData.last === 'number' && vixData.last > 0) {
           state.twWater.vix = Number(vixData.last.toFixed(1));
-        }
-
-        const formattedTurnover = Number(state.twWater.turnoverBillion).toLocaleString('en-US', {
-          minimumFractionDigits: 1,
-          maximumFractionDigits: 1
-        });
-          if (headerTurnoverEl && state.twWater.chartIndex !== 'SPX') {
-          headerTurnoverEl.textContent = `量 ${formattedTurnover} 億`;
         }
 
         if (srcBadgeEl) {
