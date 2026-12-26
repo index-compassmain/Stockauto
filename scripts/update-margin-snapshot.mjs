@@ -391,6 +391,27 @@ async function updateSpxSnapshot(snapshot) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// 4. VIX 恐慌指數：Yahoo ^VIX 最新有效收盤（略過假日等 null 值），寫入 vixClose
+//    抓取失敗或數值不合理時保留既有 vixClose，不影響融資維持率與標普 500
+// ---------------------------------------------------------------------------
+const VIX_MIN = 5;
+const VIX_MAX = 150;
+
+async function updateVixSnapshot(snapshot) {
+  try {
+    const series = await fetchYahooDailySeries('^VIX', '1mo');
+    const last = series.length ? Number(series[series.length - 1].close) : NaN;
+    if (Number.isFinite(last) && last > VIX_MIN && last < VIX_MAX) {
+      snapshot.vixClose = Number(last.toFixed(2));
+      return;
+    }
+    console.warn('[WARN] Yahoo ^VIX close unavailable or outside (' + VIX_MIN + ', ' + VIX_MAX + '); keeping existing vixClose.');
+  } catch (err) {
+    console.warn('[WARN] Yahoo ^VIX fetch failed; keeping existing vixClose:', err.message);
+  }
+}
+
 
 async function main() {
   let snapshot = {};
@@ -402,6 +423,10 @@ async function main() {
   // 標普與融資各自獨立：任一方失敗都不影響另一方寫入
   const spxUpdatePromise = updateSpxSnapshot(snapshot).catch(err => {
     console.warn('[WARN] S&P 500 snapshot update failed; keeping existing values:', err.message);
+  });
+
+  const vixUpdatePromise = updateVixSnapshot(snapshot).catch(err => {
+    console.warn('[WARN] VIX snapshot update failed; keeping existing vixClose:', err.message);
   });
 
   const [twseRes, tpexRes] = await Promise.all([
@@ -438,6 +463,7 @@ async function main() {
   };
 
   await spxUpdatePromise;
+  await vixUpdatePromise;
 
   await fs.mkdir(path.dirname(SNAPSHOT_PATH), { recursive: true });
   await fs.writeFile(SNAPSHOT_PATH, JSON.stringify(snapshot, null, 2) + '\n', 'utf8');
@@ -450,7 +476,8 @@ async function main() {
     spxClose: snapshot.spxClose,
     rspClose: snapshot.rspClose,
     spxSeriesCount: Array.isArray(snapshot.spxSeries) ? snapshot.spxSeries.length : 0,
-    spxMeta: snapshot.spxMeta
+    spxMeta: snapshot.spxMeta,
+    vixClose: snapshot.vixClose
   });
 }
 
