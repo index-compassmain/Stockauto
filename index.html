@@ -2917,79 +2917,202 @@
         };
       }
 
+      // ---- S&P 500 跨來源抓取（Yahoo ^GSPC 為主、FRED SP500 為輔）----
+      // 既有 corsproxy.io 已停用匿名代理、allorigins.win 常逾時，故 S&P / Yahoo 另外加入目前可用的 proxy.corsfix.com、allorigins.xyz 並放寬逾時。
+      function unwrapProxiedBody(txt) {
+        if (!txt || typeof txt !== 'string') return '';
+        let body = txt.trim();
+        if (body.startsWith('{')) {
+          try {
+            const obj = JSON.parse(body);
+            if (obj && typeof obj.contents === 'string') body = obj.contents.trim();
+          } catch (_) {}
+        }
+        const jsonIdx = body.indexOf('{"chart"');
+        if (jsonIdx > 0) body = body.slice(jsonIdx);
+        const csvIdx = body.indexOf('observation_date');
+        if (csvIdx > 0 && jsonIdx < 0) body = body.slice(csvIdx);
+        return body;
+      }
+
+      async function fetchTextAcrossProxies(targetUrl, isValid, timeoutMs = 9000) {
+        const enc = encodeURIComponent(targetUrl);
+        const candidates = [
+          { url: targetUrl },
+          { url: `https://proxy.corsfix.com/?${targetUrl}` },
+          { url: `https://api.allorigins.xyz/raw?url=${enc}` },
+          { url: `https://r.jina.ai/${targetUrl}` },
+          { url: `https://api.allorigins.win/raw?url=${enc}` },
+          { url: `https://api.allorigins.win/get?url=${enc}` },
+          { url: `https://corsproxy.io/?${enc}` }
+        ];
+        const attempts = candidates.map(async (c) => {
+          const res = await fetchWithTimeout(c.url, timeoutMs);
+          if (!res.ok) throw new Error('bad status');
+          const body = unwrapProxiedBody(await res.text());
+          if (!isValid(body)) throw new Error('invalid body');
+          return body;
+        });
+        try {
+          return await Promise.any(attempts);
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function parseFredSpxCsv(csv) {
+        if (!csv || !csv.includes('observation_date')) return [];
+        const lines = csv.trim().split(/\r?\n/).slice(-400);
+        const series = [];
+        for (const line of lines) {
+          const [dtStr, valStr] = line.split(',');
+          if (!dtStr || !valStr || dtStr === 'observation_date' || valStr.trim() === '.') continue;
+          const close = parseFloat(valStr);
+          if (isNaN(close) || close <= 0) continue;
+          const date = dtStr.trim();
+          const parts = date.split('-');
+          if (parts.length !== 3) continue;
+          series.push({ date, md: `${parts[1]}/${parts[2]}`, close: Number(close.toFixed(2)), chg: 0, volume: 0 });
+        }
+        return series;
+      }
+
+      function parseFredSpxTable(txt) {
+        // r.jina.ai 會把 FRED 的 SP500 資料表轉成 Markdown 表格："| 2026-12-23 | 7378.44 |"
+        if (!txt || !txt.includes('SP500')) return [];
+        const series = [];
+        for (const line of txt.split(/\r?\n/)) {
+          const m = line.match(/^\|\s*(\d{4}-\d{2}-\d{2})\s*\|\s*([\d.,]+)\s*\|\s*$/);
+          if (!m) continue;
+          const close = parseFloat(m[2].replace(/,/g, ''));
+          if (isNaN(close) || close <= 0) continue;
+          series.push({ date: m[1], md: m[1].slice(5).replace('-', '/'), close: Number(close.toFixed(2)), chg: 0, volume: 0 });
+        }
+        return series.sort((a, b) => a.date.localeCompare(b.date));
+      }
+
+      async function fetchFredSpxSeries() {
+        const csv = await fetchTextAcrossProxies(
+          'https://fred.stlouisfed.org/graph/fredgraph.csv?id=SP500',
+          (txt) => txt.includes('observation_date'),
+          12000
+        );
+        const fromCsv = parseFredSpxCsv(csv);
+        if (fromCsv.length >= 20) return fromCsv;
+        // CSV 無法經由可用代理取得時，改讀 FRED 資料表（經 r.jina.ai）
+        try {
+          const res = await fetchWithTimeout('https://r.jina.ai/https://fred.stlouisfed.org/data/SP500', 12000);
+          if (res.ok) {
+            const fromTable = parseFredSpxTable(await res.text());
+            if (fromTable.length >= 20) return fromTable;
+          }
+        } catch (_) {}
+        return [];
+      }
+
+      function parseYahooChartSeries(json) {
+        try {
+          const result = json?.chart?.result?.[0];
+          const timestamps = result?.timestamp || [];
+          const quote = result?.indicators?.quote?.[0] || {};
+          const rawCloses = quote.close || [];
+          const rawVols = quote.volume || [];
+          const offsetSec = Number(result?.meta?.gmtoffset) || 0;
+          const series = [];
+          for (let i = 0; i < rawCloses.length; i++) {
+            const c = rawCloses[i];
+            if (typeof c !== 'number' || isNaN(c) || c <= 0 || !timestamps[i]) continue;
+            // 以交易所時區換算日期，避免使用者所在時區造成日期位移
+            const d = new Date((timestamps[i] + offsetSec) * 1000);
+            const iso = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+            if (series.length && series[series.length - 1].date === iso) {
+              series[series.length - 1].close = Number(c.toFixed(2));
+              continue;
+            }
+            series.push({ date: iso, md: iso.slice(5).replace('-', '/'), close: Number(c.toFixed(2)), chg: 0, volume: rawVols[i] || 0 });
+          }
+          // 收盤後 meta 的最新價若屬於更新的交易日，補上該日
+          const meta = result?.meta || {};
+          const mktTime = Number(meta.regularMarketTime);
+          const mktPrice = Number(meta.regularMarketPrice);
+          if (series.length && Number.isFinite(mktTime) && Number.isFinite(mktPrice) && mktPrice > 0) {
+            const d = new Date((mktTime + offsetSec) * 1000);
+            const iso = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+            const last = series[series.length - 1];
+            if (iso === last.date) last.close = Number(mktPrice.toFixed(2));
+            else if (iso > last.date) series.push({ date: iso, md: iso.slice(5).replace('-', '/'), close: Number(mktPrice.toFixed(2)), chg: 0, volume: 0 });
+          }
+          return series;
+        } catch (_) {
+          return [];
+        }
+      }
+
+      function recomputeSpxChanges(series) {
+        return series.map((item, idx) => {
+          const prev = idx > 0 ? series[idx - 1].close : item.close;
+          return { ...item, chg: Number((item.close - prev).toFixed(2)) };
+        });
+      }
+
+      function mergeSpxSeries(baseSeries, newerSeries) {
+        const map = new Map();
+        (baseSeries || []).forEach(item => { if (item && item.date) map.set(item.date, item); });
+        (newerSeries || []).forEach(item => { if (item && item.date) map.set(item.date, item); });
+        return recomputeSpxChanges(Array.from(map.values()).sort((a, b) => a.date.localeCompare(b.date))).slice(-260);
+      }
+
+      function normalizeSnapshotSpxSeries(raw) {
+        if (!Array.isArray(raw)) return [];
+        const out = [];
+        raw.forEach(item => {
+          let date = null;
+          let close = null;
+          if (Array.isArray(item)) { date = item[0]; close = item[1]; }
+          else if (item && typeof item === 'object') { date = item.date || item.tradeDate; close = item.close ?? item.spxClose; }
+          date = String(date || '').trim();
+          close = Number(close);
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(close) || close <= 0) return;
+          out.push({ date, md: date.slice(5).replace('-', '/'), close: Number(close.toFixed(2)), chg: 0, volume: 0 });
+        });
+        return out.sort((a, b) => a.date.localeCompare(b.date));
+      }
+
+      async function fetchYahooChartJson(symbol) {
+        const targetUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=1y`;
+        const body = await fetchTextAcrossProxies(targetUrl, (txt) => {
+          if (!txt.startsWith('{') || !txt.includes('"chart"')) return false;
+          try { return Array.isArray(JSON.parse(txt)?.chart?.result); } catch (_) { return false; }
+        });
+        if (!body) return null;
+        try { return JSON.parse(body); } catch (_) { return null; }
+      }
+
       async function fetchOfficialSpxHistory() {
-        const fredCsv = await fetchTextWithCorsFallback('https://fred.stlouisfed.org/graph/fredgraph.csv?id=SP500');
-        if (fredCsv && fredCsv.includes('observation_date')) {
-          const lines = fredCsv.trim().split(/\r?\n/).slice(-260);
-          const series = [];
-          for (const line of lines) {
-            const [dtStr, valStr] = line.split(',');
-            if (!dtStr || !valStr || dtStr === 'observation_date' || valStr === '.') continue;
-            const close = parseFloat(valStr);
-            if (isNaN(close) || close <= 0) continue;
-            const parts = dtStr.trim().split('-');
-            if (parts.length !== 3) continue;
-            const md = `${parts[1]}/${parts[2]}`;
-            const prev = series.length > 0 ? series[series.length - 1].close : close;
-            series.push({
-              date: dtStr.trim(),
-              md,
-              close: Number(close.toFixed(2)),
-              chg: Number((close - prev).toFixed(2)),
-              volume: 0
-            });
-          }
-          if (series.length >= 20) {
-            const lastItem = series[series.length - 1];
-            return {
-              source: 'FRED_OFFICIAL',
-              sourceLabel: `FRED 聯準會官方 (${lastItem.date})`,
-              last: lastItem.close,
-              series
-            };
-          }
-        }
+        const [yahooJson, fredSeries] = await Promise.all([
+          fetchYahooChartJson('^GSPC'),
+          fetchFredSpxSeries()
+        ]);
+        const yahooSeries = parseYahooChartSeries(yahooJson);
+        if (yahooSeries.length < 2 && fredSeries.length < 20) return null;
 
-        const stooqCsv = await fetchTextWithCorsFallback('https://stooq.com/q/d/l/?s=^spx&i=d');
-        if (stooqCsv && stooqCsv.includes('Date,Open,High,Low,Close')) {
-          const lines = stooqCsv.trim().split(/\r?\n/).slice(-260);
-          const series = [];
-          for (const line of lines) {
-            const cols = line.split(',');
-            if (cols.length < 5 || cols[0] === 'Date') continue;
-            const dtStr = cols[0].trim();
-            const close = parseFloat(cols[4]);
-            const vol = parseFloat(cols[5]) || 0;
-            if (isNaN(close) || close <= 0) continue;
-            const parts = dtStr.split('-');
-            if (parts.length !== 3) continue;
-            const md = `${parts[1]}/${parts[2]}`;
-            const prev = series.length > 0 ? series[series.length - 1].close : close;
-            series.push({
-              date: dtStr,
-              md,
-              close: Number(close.toFixed(2)),
-              chg: Number((close - prev).toFixed(2)),
-              volume: vol
-            });
-          }
-          if (series.length >= 20) {
-            const lastItem = series[series.length - 1];
-            return {
-              source: 'STOOQ_CSV',
-              sourceLabel: `Stooq 日線數據 (${lastItem.date})`,
-              last: lastItem.close,
-              series
-            };
-          }
+        // 以 FRED 歷史為底，再用 Yahoo ^GSPC 覆蓋同日並補上較新的交易日
+        const series = mergeSpxSeries(fredSeries, yahooSeries);
+        if (series.length < 20) return null;
+        const lastItem = series[series.length - 1];
+        const yahooLast = yahooSeries.length ? yahooSeries[yahooSeries.length - 1].date : '';
+        const fredLast = fredSeries.length ? fredSeries[fredSeries.length - 1].date : '';
+        let source = 'FRED_OFFICIAL';
+        let sourceLabel = `FRED 聯準會官方 (${lastItem.date})`;
+        if (yahooLast && yahooLast >= fredLast) {
+          source = fredSeries.length ? 'YAHOO_GSPC_FRED_MERGED' : 'YAHOO_GSPC';
+          sourceLabel = fredSeries.length ? `Yahoo ^GSPC＋FRED (${lastItem.date})` : `Yahoo ^GSPC (${lastItem.date})`;
         }
-
-        return null;
+        return { source, sourceLabel, last: lastItem.close, latestDate: lastItem.date, series };
       }
 
       async function fetchYahooIndexHistory(symbol) {
-        const targetUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=1y`;
-        const json = await fetchJsonWithCorsFallback(targetUrl);
+        const json = await fetchYahooChartJson(symbol);
         if (!json) return null;
         try {
           const result = json?.chart?.result?.[0];
@@ -3000,9 +3123,12 @@
           for (let i = 0; i < rawCloses.length; i++) {
             const c = rawCloses[i];
             if (typeof c !== 'number' || isNaN(c)) continue;
-            const d = timestamps[i] ? new Date(timestamps[i] * 1000) : new Date();
-            const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-            const md = `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
+            const tzOffsetSec = Number(result?.meta?.gmtoffset) || 0;
+            const d = timestamps[i] ? new Date((timestamps[i] + tzOffsetSec) * 1000) : new Date();
+            const iso = timestamps[i]
+              ? `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`
+              : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            const md = `${iso.slice(5, 7)}/${iso.slice(8, 10)}`;
             const prev = series.length > 0 ? series[series.length - 1].close : c;
             series.push({
               date: iso,
@@ -3044,6 +3170,22 @@
         }
       }
 
+      function pickNewerMdDate(a, b) {
+        const toKey = (v) => {
+          const str = String(v || '').trim();
+          let m = str.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+          if (m) return `${m[2].padStart(2, '0')}/${m[3].padStart(2, '0')}`;
+          m = str.match(/(\d{1,2})\/(\d{1,2})/);
+          if (m) return `${m[1].padStart(2, '0')}/${m[2].padStart(2, '0')}`;
+          return '';
+        };
+        const ka = toKey(a);
+        const kb = toKey(b);
+        if (!ka) return b || a || '';
+        if (!kb) return a;
+        return kb > ka ? kb : ka;
+      }
+
       function applySnapshotMarginRatios(json) {
         if (!json || typeof json !== 'object') return false;
         let applied = false;
@@ -3074,12 +3216,14 @@
         const snapshotUrl = window.__BREADTH_SNAPSHOT_URL__ || './data/market-snapshot.json';
         const B_CACHE_KEY = 'index_compass_tv_breadth_v1';
         let liveSnapshotLoaded = false;
+        loadedMarketSnapshot = null;
         const readBreadthField = (v) => (v === null || v === undefined || v === '' ? null : clampBreadthPct(v));
         try {
           const res = await fetchWithTimeout(snapshotUrl, 3500);
           if (res.ok) {
             const json = await res.json();
             liveSnapshotLoaded = Boolean(json) && typeof json === 'object';
+            if (liveSnapshotLoaded) loadedMarketSnapshot = json;
             applySnapshotSectorsToFlywheel(json);
             applySnapshotMarginRatios(json);
             const mm20 = readBreadthField(json?.mm20);
@@ -3128,6 +3272,8 @@
         } catch (_) {}
         return null;
       }
+
+      let loadedMarketSnapshot = null;
 
       try {
         const [officialTwse, tpex, vixData, officialSpx, spyHist, rspHist, officialMargin, officialSectors, autoSnapshot] = await Promise.all([
@@ -3209,7 +3355,29 @@
         }
 
         const taiex = officialTwse || (await fetchYahooIndexHistory('^TWII'));
-        const spxData = officialSpx || (await fetchYahooIndexHistory('^GSPC'));
+        let spxData = officialSpx || (await fetchYahooIndexHistory('^GSPC'));
+
+        // 選用相容：若 market-snapshot.json 提供 spxSeries 且比線上資料更新，合併採用（不影響既有欄位）
+        try {
+          const snapSeries = normalizeSnapshotSpxSeries(loadedMarketSnapshot?.spxSeries);
+          if (snapSeries.length > 0) {
+            const snapLast = snapSeries[snapSeries.length - 1].date;
+            const liveLast = spxData?.series?.length ? spxData.series[spxData.series.length - 1].date : '';
+            if (!liveLast || snapLast > liveLast) {
+              const merged = mergeSpxSeries(spxData?.series || [], snapSeries);
+              if (merged.length >= 2) {
+                const lastMerged = merged[merged.length - 1];
+                spxData = {
+                  source: 'SNAPSHOT_SPX_SERIES',
+                  sourceLabel: `快照 spxSeries (${lastMerged.date})`,
+                  last: lastMerged.close,
+                  latestDate: lastMerged.date,
+                  series: merged
+                };
+              }
+            }
+          }
+        } catch (_) {}
 
         if (spxData) {
           state.twWater.spxChartSeries = spxData.series;
@@ -3274,7 +3442,8 @@
               s5fi50: safeS5fi50,
               prevMm20: typeof directBreadth.prevMm20 === 'number' ? clampBreadthPct(directBreadth.prevMm20) : null,
               prevS5fi50: typeof directBreadth.prevS5fi50 === 'number' ? clampBreadthPct(directBreadth.prevS5fi50) : null,
-              asOfDate: directBreadth.asOfDate || latestMd,
+              // 廣度快照日期若落後最新 S&P 交易日，標頭改顯示最新交易日
+              asOfDate: pickNewerMdDate(directBreadth.asOfDate, latestMd),
               spyPrice: latestSpyPrice,
               spxClose: typeof directBreadth.spxClose === 'number' ? directBreadth.spxClose : Number(latestSpx.toFixed(2)),
               rspClose: typeof directBreadth.rspClose === 'number' ? directBreadth.rspClose : latestRspPrice,
