@@ -2,8 +2,12 @@ name: Update TWSE & TPEx Margin Ratios
 
 on:
   schedule:
-    # 台灣時間週一至週五 16:15（UTC 08:15）盤後信用交易統計公布後執行
+    # 台灣時間週一至週五 16:15（UTC 08:15）台股收盤後更新 44 族群與無觀察天數
     - cron: '15 8 * * 1-5'
+    # 台灣時間週一至週五 22:30（UTC 14:30）證交所／櫃買晚間公布信用交易統計後更新當日融資維持率
+    - cron: '30 14 * * 1-5'
+    # 台灣時間週二至週六 08:00（UTC 00:00）美股收盤後更新 SPX / VIX / MMTW / S5FI（含週五美股收盤）
+    - cron: '0 0 * * 2-6'
   workflow_dispatch:
 
 permissions:
@@ -21,13 +25,17 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Compute 0050 & TPEx Top 100 Margin Ratios
+      - name: Update margin, SPX, VIX, and breadth snapshot
         run: node scripts/update-margin-snapshot.mjs
+
+      - name: Update 44 sectors and no-watch days
+        continue-on-error: true
+        run: node scripts/fetch-44-sectors.mjs
 
       - name: Commit and push snapshot
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/market-snapshot.json
-          git diff --staged --quiet || git commit -m "chore: update 0050 & TPEx top100 margin ratios"
+          git diff --staged --quiet || git commit -m "chore: update market snapshot"
           git push
