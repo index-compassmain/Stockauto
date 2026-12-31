@@ -1,5 +1,5 @@
 {
-  "sectorsUpdatedAt": "2026-12-31T13:41:33.936Z",
+  "sectorsUpdatedAt": "2026-12-31T15:16:50.782Z",
   "noWatchDays22d": 3,
   "sectors": [
     {
@@ -406,27 +406,20 @@
   "mm20": 38.18,
   "prevS5fi50": 50.09,
   "s5fi50": 42.14,
-  "spxClose": 7331.44,
-  "rspClose": 215.38,
+  "spxClose": 7295.34,
+  "rspClose": 214.25,
   "tvUpdatedAt": "2026-12-31T13:39:33.224Z",
   "marginMeta": {
-    "updatedAt": "2026-12-31T13:41:06.193Z",
+    "updatedAt": "2026-12-31T15:16:19.921Z",
     "method": "official-whole-market",
     "twseTradeDate": "2026-12-31",
     "twsePrevTradeDate": "2026-12-30",
     "twseValidCount": 1248,
-    "tpexTradeDate": "2026-12-30",
-    "tpexPrevTradeDate": "2026-12-29",
-    "tpexValidCount": 809
+    "tpexTradeDate": "2026-12-31",
+    "tpexPrevTradeDate": "2026-12-30",
+    "tpexValidCount": 818
   },
   "spxSeries": [
-    {
-      "date": "2025-05-29",
-      "md": "05/29",
-      "close": 5912.17,
-      "chg": 23.62,
-      "volume": 4569750000
-    },
     {
       "date": "2025-05-30",
       "md": "05/30",
@@ -3219,19 +3212,26 @@
       "close": 7331.44,
       "chg": -61.96,
       "volume": 4120980000
+    },
+    {
+      "date": "2026-12-31",
+      "md": "12/31",
+      "close": 7295.34,
+      "chg": -36.1,
+      "volume": 248937307
     }
   ],
   "spxMeta": {
-    "updatedAt": "2026-12-31T13:39:32.747Z",
-    "latestDate": "2026-12-30",
+    "updatedAt": "2026-12-31T15:15:47.317Z",
+    "latestDate": "2026-12-31",
     "source": "Yahoo ^GSPC",
     "count": 400
   },
   "marginRatio": 159.3,
   "prevMarginRatio": 159.4,
-  "otcMarginRatio": 156.7,
-  "prevOtcMarginRatio": 156.9,
-  "vixClose": 17.96,
+  "otcMarginRatio": 157.6,
+  "prevOtcMarginRatio": 156.7,
+  "vixClose": 17.53,
   "prevVixClose": 16.82,
   "breadthMeta": {
     "tradeDate": "2026-12-30",
