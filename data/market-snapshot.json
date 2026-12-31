@@ -1,5 +1,5 @@
 {
-  "sectorsUpdatedAt": "2026-12-30T15:18:21.814Z",
+  "sectorsUpdatedAt": "2026-12-31T00:44:06.794Z",
   "noWatchDays22d": 4,
   "sectors": [
     {
@@ -17,7 +17,7 @@
       "cat": "核心細分",
       "zone": "boil",
       "bias10m": 14.6,
-      "vol": 0.72,
+      "vol": 0.7,
       "isBreakout": false
     },
     {
@@ -26,7 +26,7 @@
       "cat": "核心細分",
       "zone": "ice",
       "bias10m": -12.3,
-      "vol": 0.72,
+      "vol": 0.71,
       "isBreakout": false
     },
     {
@@ -35,7 +35,7 @@
       "cat": "核心細分",
       "zone": "ice",
       "bias10m": -24,
-      "vol": 0.62,
+      "vol": 0.61,
       "isBreakout": false
     },
     {
@@ -44,7 +44,7 @@
       "cat": "核心細分",
       "zone": "ice",
       "bias10m": -30.2,
-      "vol": 0.88,
+      "vol": 0.87,
       "isBreakout": false
     },
     {
@@ -62,7 +62,7 @@
       "cat": "核心細分",
       "zone": "ice",
       "bias10m": -29.4,
-      "vol": 0.49,
+      "vol": 0.48,
       "isBreakout": false
     },
     {
@@ -71,7 +71,7 @@
       "cat": "核心細分",
       "zone": "ice",
       "bias10m": -38.9,
-      "vol": 1.83,
+      "vol": 1.82,
       "isBreakout": false
     },
     {
@@ -80,7 +80,7 @@
       "cat": "核心細分",
       "zone": "ice",
       "bias10m": -25.7,
-      "vol": 3.88,
+      "vol": 3.86,
       "isBreakout": false
     },
     {
@@ -89,7 +89,7 @@
       "cat": "核心細分",
       "zone": "ice",
       "bias10m": -39.5,
-      "vol": 0.5,
+      "vol": 0.48,
       "isBreakout": false
     },
     {
@@ -98,7 +98,7 @@
       "cat": "核心細分",
       "zone": "cold",
       "bias10m": -7.7,
-      "vol": 1.04,
+      "vol": 1.01,
       "isBreakout": false
     },
     {
@@ -143,7 +143,7 @@
       "cat": "上市類股",
       "zone": "cold",
       "bias10m": -3.5,
-      "vol": 0.5,
+      "vol": 0.47,
       "isBreakout": false
     },
     {
@@ -152,7 +152,7 @@
       "cat": "上市類股",
       "zone": "cold",
       "bias10m": -4.6,
-      "vol": 0.71,
+      "vol": 0.7,
       "isBreakout": false
     },
     {
@@ -170,7 +170,7 @@
       "cat": "上市類股",
       "zone": "warm",
       "bias10m": 1.8,
-      "vol": 0.78,
+      "vol": 0.77,
       "isBreakout": false
     },
     {
@@ -179,7 +179,7 @@
       "cat": "上市類股",
       "zone": "ice",
       "bias10m": -31.6,
-      "vol": 0.85,
+      "vol": 0.84,
       "isBreakout": false
     },
     {
@@ -188,7 +188,7 @@
       "cat": "上市類股",
       "zone": "ice",
       "bias10m": -10,
-      "vol": 1.02,
+      "vol": 1.01,
       "isBreakout": false
     },
     {
@@ -197,7 +197,7 @@
       "cat": "上市類股",
       "zone": "boil",
       "bias10m": 30.3,
-      "vol": 1.35,
+      "vol": 1.34,
       "isBreakout": false
     },
     {
@@ -206,7 +206,7 @@
       "cat": "上市類股",
       "zone": "cold",
       "bias10m": -6.2,
-      "vol": 0.65,
+      "vol": 0.64,
       "isBreakout": false
     },
     {
@@ -224,7 +224,7 @@
       "cat": "上市類股",
       "zone": "boil",
       "bias10m": 16.5,
-      "vol": 0.8,
+      "vol": 0.79,
       "isBreakout": false
     },
     {
@@ -260,7 +260,7 @@
       "cat": "上市類股",
       "zone": "hot",
       "bias10m": 9.7,
-      "vol": 0.58,
+      "vol": 0.57,
       "isBreakout": false
     },
     {
@@ -269,7 +269,7 @@
       "cat": "上市類股",
       "zone": "hot",
       "bias10m": 5.6,
-      "vol": 0.86,
+      "vol": 0.84,
       "isBreakout": false
     },
     {
@@ -278,7 +278,7 @@
       "cat": "上市類股",
       "zone": "ice",
       "bias10m": -18.2,
-      "vol": 1,
+      "vol": 0.99,
       "isBreakout": false
     },
     {
@@ -296,7 +296,7 @@
       "cat": "上市類股",
       "zone": "boil",
       "bias10m": 18.7,
-      "vol": 0.67,
+      "vol": 0.65,
       "isBreakout": false
     },
     {
@@ -359,7 +359,7 @@
       "cat": "上市類股",
       "zone": "cold",
       "bias10m": -6.3,
-      "vol": 0.7,
+      "vol": 0.68,
       "isBreakout": false
     },
     {
@@ -368,7 +368,7 @@
       "cat": "上市類股",
       "zone": "ice",
       "bias10m": -11.1,
-      "vol": 0.75,
+      "vol": 0.74,
       "isBreakout": false
     },
     {
@@ -395,22 +395,22 @@
       "cat": "上市類股",
       "zone": "warm",
       "bias10m": 1.6,
-      "vol": 2.66,
+      "vol": 2.63,
       "isBreakout": true
     }
   ],
-  "tradeDate": "2026-12-29",
-  "labelDate": "12/29",
+  "tradeDate": "2026-12-30",
+  "labelDate": "12/30",
   "sourceLabel": "TradingView MMTW / S5FI",
-  "prevMm20": 49.63,
-  "mm20": 48.26,
-  "prevS5fi50": 51.68,
-  "s5fi50": 50.09,
-  "spxClose": 7394.27,
-  "rspClose": 217.26,
-  "tvUpdatedAt": "2026-12-30T09:02:36.340Z",
+  "prevMm20": 48.26,
+  "mm20": 38.18,
+  "prevS5fi50": 50.09,
+  "s5fi50": 42.14,
+  "spxClose": 7331.44,
+  "rspClose": 215.38,
+  "tvUpdatedAt": "2026-12-31T00:43:37.162Z",
   "marginMeta": {
-    "updatedAt": "2026-12-30T15:17:54.893Z",
+    "updatedAt": "2026-12-31T00:43:34.111Z",
     "method": "official-whole-market",
     "twseTradeDate": "2026-12-30",
     "twsePrevTradeDate": "2026-12-29",
@@ -3216,13 +3216,13 @@
     {
       "date": "2026-12-30",
       "md": "12/30",
-      "close": 7394.27,
-      "chg": 0.87,
-      "volume": 266709960
+      "close": 7331.44,
+      "chg": -61.96,
+      "volume": 1974604000
     }
   ],
   "spxMeta": {
-    "updatedAt": "2026-12-30T15:17:23.095Z",
+    "updatedAt": "2026-12-31T00:43:36.739Z",
     "latestDate": "2026-12-30",
     "source": "Yahoo ^GSPC",
     "count": 400
@@ -3231,13 +3231,13 @@
   "prevMarginRatio": 159,
   "otcMarginRatio": 156.7,
   "prevOtcMarginRatio": 156.9,
-  "vixClose": 15.51,
+  "vixClose": 16.82,
   "prevVixClose": 15.55,
   "breadthMeta": {
-    "tradeDate": "2026-12-29",
-    "prevTradeDate": "2026-12-28",
+    "tradeDate": "2026-12-30",
+    "prevTradeDate": "2026-12-29",
     "method": "TradingView public chart daily close: INDEX:MMTW (percent above 20-day MA) / INDEX:S5FI (S&P 500 percent above 50-day MA)",
     "source": "TradingView (Barchart upstream), no login",
-    "elapsedMs": 20324
+    "elapsedMs": 20423
   }
 }
