@@ -1,6 +1,6 @@
 {
-  "sectorsUpdatedAt": "2026-12-31T09:01:58.656Z",
-  "noWatchDays22d": 4,
+  "sectorsUpdatedAt": "2026-12-31T13:41:33.936Z",
+  "noWatchDays22d": 3,
   "sectors": [
     {
       "id": "c01",
@@ -408,13 +408,13 @@
   "s5fi50": 42.14,
   "spxClose": 7331.44,
   "rspClose": 215.38,
-  "tvUpdatedAt": "2026-12-31T09:00:34.397Z",
+  "tvUpdatedAt": "2026-12-31T13:39:33.224Z",
   "marginMeta": {
-    "updatedAt": "2026-12-31T09:01:34.428Z",
+    "updatedAt": "2026-12-31T13:41:06.193Z",
     "method": "official-whole-market",
-    "twseTradeDate": "2026-12-30",
-    "twsePrevTradeDate": "2026-12-29",
-    "twseValidCount": 1242,
+    "twseTradeDate": "2026-12-31",
+    "twsePrevTradeDate": "2026-12-30",
+    "twseValidCount": 1248,
     "tpexTradeDate": "2026-12-30",
     "tpexPrevTradeDate": "2026-12-29",
     "tpexValidCount": 809
@@ -3222,22 +3222,179 @@
     }
   ],
   "spxMeta": {
-    "updatedAt": "2026-12-31T09:00:33.958Z",
+    "updatedAt": "2026-12-31T13:39:32.747Z",
     "latestDate": "2026-12-30",
     "source": "Yahoo ^GSPC",
     "count": 400
   },
-  "marginRatio": 159.4,
-  "prevMarginRatio": 159,
+  "marginRatio": 159.3,
+  "prevMarginRatio": 159.4,
   "otcMarginRatio": 156.7,
   "prevOtcMarginRatio": 156.9,
-  "vixClose": 17.78,
+  "vixClose": 17.96,
   "prevVixClose": 16.82,
   "breadthMeta": {
     "tradeDate": "2026-12-30",
     "prevTradeDate": "2026-12-29",
     "method": "TradingView public chart daily close: INDEX:MMTW (percent above 20-day MA) / INDEX:S5FI (S&P 500 percent above 50-day MA)",
     "source": "TradingView (Barchart upstream), no login",
-    "elapsedMs": 20438
+    "elapsedMs": 20476
+  },
+  "noWatchState": {
+    "tradeDate": "2026-12-31",
+    "state": "ACTIVE_WATCH",
+    "dailyWatch": 5,
+    "lightWatch": 2,
+    "streakDays": 0,
+    "rolling20dNoWatch": 3,
+    "mtdNoWatch": 3,
+    "mtdMonth": "2026-12",
+    "mtdNoWatchDates": [
+      "2026-12-07",
+      "2026-12-11",
+      "2026-12-15"
+    ],
+    "wadeLeftRef": "REF_3",
+    "noWatchDays22d": 3,
+    "noWatchDays22dInclDegraded": 7,
+    "history": [
+      {
+        "date": "2026-12-01",
+        "state": "ACTIVE_WATCH",
+        "dailyWatch": 1,
+        "lightWatch": 1
+      },
+      {
+        "date": "2026-12-02",
+        "state": "ACTIVE_WATCH",
+        "dailyWatch": 2,
+        "lightWatch": 0
+      },
+      {
+        "date": "2026-12-03",
+        "state": "ACTIVE_WATCH",
+        "dailyWatch": 1,
+        "lightWatch": 2
+      },
+      {
+        "date": "2026-12-04",
+        "state": "ACTIVE_WATCH",
+        "dailyWatch": 1,
+        "lightWatch": 0
+      },
+      {
+        "date": "2026-12-07",
+        "state": "NO_WATCH",
+        "dailyWatch": 0,
+        "lightWatch": 0
+      },
+      {
+        "date": "2026-12-08",
+        "state": "DEGRADED_DAY",
+        "dailyWatch": 0,
+        "lightWatch": 2
+      },
+      {
+        "date": "2026-12-09",
+        "state": "DEGRADED_DAY",
+        "dailyWatch": 0,
+        "lightWatch": 1
+      },
+      {
+        "date": "2026-12-10",
+        "state": "DEGRADED_DAY",
+        "dailyWatch": 0,
+        "lightWatch": 2
+      },
+      {
+        "date": "2026-12-11",
+        "state": "NO_WATCH",
+        "dailyWatch": 0,
+        "lightWatch": 0
+      },
+      {
+        "date": "2026-12-14",
+        "state": "DEGRADED_DAY",
+        "dailyWatch": 0,
+        "lightWatch": 2
+      },
+      {
+        "date": "2026-12-15",
+        "state": "NO_WATCH",
+        "dailyWatch": 0,
+        "lightWatch": 0
+      },
+      {
+        "date": "2026-12-16",
+        "state": "ACTIVE_WATCH",
+        "dailyWatch": 1,
+        "lightWatch": 1
+      },
+      {
+        "date": "2026-12-17",
+        "state": "ACTIVE_WATCH",
+        "dailyWatch": 4,
+        "lightWatch": 3
+      },
+      {
+        "date": "2026-12-18",
+        "state": "ACTIVE_WATCH",
+        "dailyWatch": 6,
+        "lightWatch": 1
+      },
+      {
+        "date": "2026-12-21",
+        "state": "ACTIVE_WATCH",
+        "dailyWatch": 5,
+        "lightWatch": 4
+      },
+      {
+        "date": "2026-12-22",
+        "state": "ACTIVE_WATCH",
+        "dailyWatch": 6,
+        "lightWatch": 1
+      },
+      {
+        "date": "2026-12-23",
+        "state": "ACTIVE_WATCH",
+        "dailyWatch": 3,
+        "lightWatch": 1
+      },
+      {
+        "date": "2026-12-24",
+        "state": "ACTIVE_WATCH",
+        "dailyWatch": 2,
+        "lightWatch": 0
+      },
+      {
+        "date": "2026-12-28",
+        "state": "ACTIVE_WATCH",
+        "dailyWatch": 1,
+        "lightWatch": 0
+      },
+      {
+        "date": "2026-12-29",
+        "state": "ACTIVE_WATCH",
+        "dailyWatch": 3,
+        "lightWatch": 1
+      },
+      {
+        "date": "2026-12-30",
+        "state": "ACTIVE_WATCH",
+        "dailyWatch": 1,
+        "lightWatch": 3
+      },
+      {
+        "date": "2026-12-31",
+        "state": "ACTIVE_WATCH",
+        "dailyWatch": 5,
+        "lightWatch": 2
+      }
+    ],
+    "rule": "breakout = 族群指數 >= 前 20 日最高 且 量能倍數 >= 1.2（當日與歷史日同一規則）",
+    "lightWatchRule": "創前 20 日新高但量能倍數 < 1.2；接近前高暫不納入（門檻待校準）",
+    "causeTag": null,
+    "regimeActionHint": null,
+    "phase2Note": "causeTag 與 regimeActionHint 需要第二階段資料（漲跌家數、跌停、長均線距離等），本階段不計算"
   }
 }
