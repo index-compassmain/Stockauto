@@ -1,5 +1,5 @@
 {
-  "sectorsUpdatedAt": "2026-12-31T00:44:06.794Z",
+  "sectorsUpdatedAt": "2026-12-31T09:01:58.656Z",
   "noWatchDays22d": 4,
   "sectors": [
     {
@@ -7,8 +7,8 @@
       "name": "晶圓代工／先進製程",
       "cat": "核心細分",
       "zone": "ice",
-      "bias10m": -15.4,
-      "vol": 0.51,
+      "bias10m": -16.5,
+      "vol": 0.76,
       "isBreakout": false
     },
     {
@@ -16,8 +16,8 @@
       "name": "IC 設計",
       "cat": "核心細分",
       "zone": "boil",
-      "bias10m": 14.6,
-      "vol": 0.7,
+      "bias10m": 15.3,
+      "vol": 1.05,
       "isBreakout": false
     },
     {
@@ -25,8 +25,8 @@
       "name": "AI 伺服器／散熱",
       "cat": "核心細分",
       "zone": "ice",
-      "bias10m": -12.3,
-      "vol": 0.71,
+      "bias10m": -14.1,
+      "vol": 0.65,
       "isBreakout": false
     },
     {
@@ -34,8 +34,8 @@
       "name": "CCL 銅箔基板",
       "cat": "核心細分",
       "zone": "ice",
-      "bias10m": -24,
-      "vol": 0.61,
+      "bias10m": -25.2,
+      "vol": 0.56,
       "isBreakout": false
     },
     {
@@ -43,8 +43,8 @@
       "name": "PCB",
       "cat": "核心細分",
       "zone": "ice",
-      "bias10m": -30.2,
-      "vol": 0.87,
+      "bias10m": -30.7,
+      "vol": 0.69,
       "isBreakout": false
     },
     {
@@ -52,8 +52,8 @@
       "name": "記憶體",
       "cat": "核心細分",
       "zone": "ice",
-      "bias10m": -21,
-      "vol": 0.6,
+      "bias10m": -22.9,
+      "vol": 0.65,
       "isBreakout": false
     },
     {
@@ -61,8 +61,8 @@
       "name": "被動元件",
       "cat": "核心細分",
       "zone": "ice",
-      "bias10m": -29.4,
-      "vol": 0.48,
+      "bias10m": -30.2,
+      "vol": 0.34,
       "isBreakout": false
     },
     {
@@ -70,8 +70,8 @@
       "name": "光通訊 CPO",
       "cat": "核心細分",
       "zone": "ice",
-      "bias10m": -38.9,
-      "vol": 1.82,
+      "bias10m": -40.3,
+      "vol": 1.47,
       "isBreakout": false
     },
     {
@@ -79,8 +79,8 @@
       "name": "矽晶圓",
       "cat": "核心細分",
       "zone": "ice",
-      "bias10m": -25.7,
-      "vol": 3.86,
+      "bias10m": -24.3,
+      "vol": 3.34,
       "isBreakout": false
     },
     {
@@ -88,8 +88,8 @@
       "name": "半導體設備與耗材",
       "cat": "核心細分",
       "zone": "ice",
-      "bias10m": -39.5,
-      "vol": 0.48,
+      "bias10m": -39,
+      "vol": 0.79,
       "isBreakout": false
     },
     {
@@ -97,26 +97,26 @@
       "name": "重電／儲能",
       "cat": "核心細分",
       "zone": "cold",
-      "bias10m": -7.7,
-      "vol": 1.01,
+      "bias10m": -6.8,
+      "vol": 1.11,
       "isBreakout": false
     },
     {
       "id": "c12",
       "name": "塑化／裂解利差",
       "cat": "核心細分",
-      "zone": "hot",
-      "bias10m": 7.8,
-      "vol": 0.55,
+      "zone": "warm",
+      "bias10m": 2.5,
+      "vol": 0.96,
       "isBreakout": false
     },
     {
       "id": "c13",
       "name": "紡織／成衣",
       "cat": "核心細分",
-      "zone": "warm",
-      "bias10m": 4.3,
-      "vol": 0.57,
+      "zone": "hot",
+      "bias10m": 6,
+      "vol": 0.82,
       "isBreakout": false
     },
     {
@@ -124,17 +124,17 @@
       "name": "航空／貨櫃",
       "cat": "核心細分",
       "zone": "boil",
-      "bias10m": 13.5,
-      "vol": 0.71,
-      "isBreakout": false
+      "bias10m": 15.6,
+      "vol": 1.55,
+      "isBreakout": true
     },
     {
       "id": "c15",
       "name": "金融金控／高殖利率",
       "cat": "核心細分",
       "zone": "cold",
-      "bias10m": -3.5,
-      "vol": 0.48,
+      "bias10m": -4,
+      "vol": 0.98,
       "isBreakout": false
     },
     {
@@ -142,8 +142,8 @@
       "name": "半導體類",
       "cat": "上市類股",
       "zone": "cold",
-      "bias10m": -3.5,
-      "vol": 0.47,
+      "bias10m": -3.9,
+      "vol": 0.55,
       "isBreakout": false
     },
     {
@@ -151,8 +151,8 @@
       "name": "電腦及週邊",
       "cat": "上市類股",
       "zone": "cold",
-      "bias10m": -4.6,
-      "vol": 0.7,
+      "bias10m": -5,
+      "vol": 0.62,
       "isBreakout": false
     },
     {
@@ -160,17 +160,17 @@
       "name": "光電類",
       "cat": "上市類股",
       "zone": "ice",
-      "bias10m": -17.1,
-      "vol": 0.4,
+      "bias10m": -17.3,
+      "vol": 0.48,
       "isBreakout": false
     },
     {
       "id": "t04",
       "name": "通信網路",
       "cat": "上市類股",
-      "zone": "warm",
-      "bias10m": 1.8,
-      "vol": 0.77,
+      "zone": "hot",
+      "bias10m": 5.3,
+      "vol": 0.88,
       "isBreakout": false
     },
     {
@@ -178,8 +178,8 @@
       "name": "電子零組件",
       "cat": "上市類股",
       "zone": "ice",
-      "bias10m": -31.6,
-      "vol": 0.84,
+      "bias10m": -31.7,
+      "vol": 0.64,
       "isBreakout": false
     },
     {
@@ -187,8 +187,8 @@
       "name": "電子通路",
       "cat": "上市類股",
       "zone": "ice",
-      "bias10m": -10,
-      "vol": 1.01,
+      "bias10m": -11.4,
+      "vol": 1.06,
       "isBreakout": false
     },
     {
@@ -196,26 +196,26 @@
       "name": "資訊服務",
       "cat": "上市類股",
       "zone": "boil",
-      "bias10m": 30.3,
-      "vol": 1.34,
-      "isBreakout": false
+      "bias10m": 36.6,
+      "vol": 2.22,
+      "isBreakout": true
     },
     {
       "id": "t08",
       "name": "其他電子",
       "cat": "上市類股",
       "zone": "cold",
-      "bias10m": -6.2,
-      "vol": 0.64,
+      "bias10m": -5.9,
+      "vol": 0.69,
       "isBreakout": false
     },
     {
       "id": "t09",
       "name": "金融保險",
       "cat": "上市類股",
-      "zone": "warm",
-      "bias10m": -2.6,
-      "vol": 0.4,
+      "zone": "cold",
+      "bias10m": -3.3,
+      "vol": 0.72,
       "isBreakout": false
     },
     {
@@ -223,17 +223,17 @@
       "name": "航運類",
       "cat": "上市類股",
       "zone": "boil",
-      "bias10m": 16.5,
-      "vol": 0.79,
-      "isBreakout": false
+      "bias10m": 17.8,
+      "vol": 1.5,
+      "isBreakout": true
     },
     {
       "id": "t11",
       "name": "水泥類",
       "cat": "上市類股",
       "zone": "cold",
-      "bias10m": -5.2,
-      "vol": 0.43,
+      "bias10m": -4.8,
+      "vol": 0.66,
       "isBreakout": false
     },
     {
@@ -241,26 +241,26 @@
       "name": "食品類",
       "cat": "上市類股",
       "zone": "cold",
-      "bias10m": -5.3,
-      "vol": 0.7,
+      "bias10m": -4.7,
+      "vol": 0.62,
       "isBreakout": false
     },
     {
       "id": "t13",
       "name": "塑膠類",
       "cat": "上市類股",
-      "zone": "hot",
-      "bias10m": 6.5,
-      "vol": 0.54,
+      "zone": "warm",
+      "bias10m": 0.7,
+      "vol": 0.98,
       "isBreakout": false
     },
     {
       "id": "t14",
       "name": "紡織纖維",
       "cat": "上市類股",
-      "zone": "hot",
-      "bias10m": 9.7,
-      "vol": 0.57,
+      "zone": "boil",
+      "bias10m": 11.8,
+      "vol": 0.86,
       "isBreakout": false
     },
     {
@@ -268,8 +268,8 @@
       "name": "電機機械",
       "cat": "上市類股",
       "zone": "hot",
-      "bias10m": 5.6,
-      "vol": 0.84,
+      "bias10m": 7.2,
+      "vol": 1.66,
       "isBreakout": false
     },
     {
@@ -277,17 +277,17 @@
       "name": "電器電纜",
       "cat": "上市類股",
       "zone": "ice",
-      "bias10m": -18.2,
-      "vol": 0.99,
-      "isBreakout": false
+      "bias10m": -14.6,
+      "vol": 3.4,
+      "isBreakout": true
     },
     {
       "id": "t17",
       "name": "化學工業",
       "cat": "上市類股",
       "zone": "ice",
-      "bias10m": -25.6,
-      "vol": 0.47,
+      "bias10m": -26.1,
+      "vol": 0.66,
       "isBreakout": false
     },
     {
@@ -295,8 +295,8 @@
       "name": "生技醫療",
       "cat": "上市類股",
       "zone": "boil",
-      "bias10m": 18.7,
-      "vol": 0.65,
+      "bias10m": 21.8,
+      "vol": 0.92,
       "isBreakout": false
     },
     {
@@ -304,8 +304,8 @@
       "name": "玻璃陶瓷",
       "cat": "上市類股",
       "zone": "ice",
-      "bias10m": -16.5,
-      "vol": 0.38,
+      "bias10m": -15.7,
+      "vol": 0.51,
       "isBreakout": false
     },
     {
@@ -313,8 +313,8 @@
       "name": "造紙類",
       "cat": "上市類股",
       "zone": "ice",
-      "bias10m": -12,
-      "vol": 0.56,
+      "bias10m": -12.4,
+      "vol": 1.28,
       "isBreakout": false
     },
     {
@@ -322,8 +322,8 @@
       "name": "鋼鐵類",
       "cat": "上市類股",
       "zone": "cold",
-      "bias10m": -6.8,
-      "vol": 0.46,
+      "bias10m": -7.8,
+      "vol": 0.65,
       "isBreakout": false
     },
     {
@@ -331,8 +331,8 @@
       "name": "橡膠類",
       "cat": "上市類股",
       "zone": "ice",
-      "bias10m": -12.9,
-      "vol": 0.51,
+      "bias10m": -13,
+      "vol": 0.33,
       "isBreakout": false
     },
     {
@@ -340,17 +340,17 @@
       "name": "汽車類",
       "cat": "上市類股",
       "zone": "warm",
-      "bias10m": -1.1,
-      "vol": 0.37,
-      "isBreakout": false
+      "bias10m": 0.5,
+      "vol": 1.39,
+      "isBreakout": true
     },
     {
       "id": "t24",
       "name": "建材營造",
       "cat": "上市類股",
       "zone": "cold",
-      "bias10m": -7.5,
-      "vol": 0.3,
+      "bias10m": -7.8,
+      "vol": 2.12,
       "isBreakout": false
     },
     {
@@ -358,8 +358,8 @@
       "name": "觀光餐旅",
       "cat": "上市類股",
       "zone": "cold",
-      "bias10m": -6.3,
-      "vol": 0.68,
+      "bias10m": -5.8,
+      "vol": 1.55,
       "isBreakout": false
     },
     {
@@ -367,8 +367,8 @@
       "name": "貿易百貨",
       "cat": "上市類股",
       "zone": "ice",
-      "bias10m": -11.1,
-      "vol": 0.74,
+      "bias10m": -10.6,
+      "vol": 2,
       "isBreakout": false
     },
     {
@@ -376,8 +376,8 @@
       "name": "油電燃氣",
       "cat": "上市類股",
       "zone": "warm",
-      "bias10m": 3.4,
-      "vol": 0.65,
+      "bias10m": 1.9,
+      "vol": 0.84,
       "isBreakout": false
     },
     {
@@ -385,8 +385,8 @@
       "name": "綠能環保",
       "cat": "上市類股",
       "zone": "ice",
-      "bias10m": -23.4,
-      "vol": 2.07,
+      "bias10m": -23.2,
+      "vol": 1.66,
       "isBreakout": false
     },
     {
@@ -394,9 +394,9 @@
       "name": "數位雲端／居家",
       "cat": "上市類股",
       "zone": "warm",
-      "bias10m": 1.6,
-      "vol": 2.63,
-      "isBreakout": true
+      "bias10m": -0.4,
+      "vol": 1.71,
+      "isBreakout": false
     }
   ],
   "tradeDate": "2026-12-30",
@@ -408,9 +408,9 @@
   "s5fi50": 42.14,
   "spxClose": 7331.44,
   "rspClose": 215.38,
-  "tvUpdatedAt": "2026-12-31T00:43:37.162Z",
+  "tvUpdatedAt": "2026-12-31T09:00:34.397Z",
   "marginMeta": {
-    "updatedAt": "2026-12-31T00:43:34.111Z",
+    "updatedAt": "2026-12-31T09:01:34.428Z",
     "method": "official-whole-market",
     "twseTradeDate": "2026-12-30",
     "twsePrevTradeDate": "2026-12-29",
@@ -3218,11 +3218,11 @@
       "md": "12/30",
       "close": 7331.44,
       "chg": -61.96,
-      "volume": 1974604000
+      "volume": 4120980000
     }
   ],
   "spxMeta": {
-    "updatedAt": "2026-12-31T00:43:36.739Z",
+    "updatedAt": "2026-12-31T09:00:33.958Z",
     "latestDate": "2026-12-30",
     "source": "Yahoo ^GSPC",
     "count": 400
@@ -3231,13 +3231,13 @@
   "prevMarginRatio": 159,
   "otcMarginRatio": 156.7,
   "prevOtcMarginRatio": 156.9,
-  "vixClose": 16.82,
-  "prevVixClose": 15.55,
+  "vixClose": 17.78,
+  "prevVixClose": 16.82,
   "breadthMeta": {
     "tradeDate": "2026-12-30",
     "prevTradeDate": "2026-12-29",
     "method": "TradingView public chart daily close: INDEX:MMTW (percent above 20-day MA) / INDEX:S5FI (S&P 500 percent above 50-day MA)",
     "source": "TradingView (Barchart upstream), no login",
-    "elapsedMs": 20423
+    "elapsedMs": 20438
   }
 }
