@@ -3,7 +3,7 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const SNAPSHOT_PATH = resolve(__dirname, '..', 'data', 'market-snapshot.json');
+const SNAPSHOT_PATH = process.env.SECTOR_SNAPSHOT_PATH ? resolve(process.env.SECTOR_SNAPSHOT_PATH) : resolve(__dirname, '..', 'data', 'market-snapshot.json');
 
 const CORE_15_BASKETS = [
   { id: 'c01', name: '晶圓代工／先進製程', cat: '核心細分', tickers: ['2330.TW', '2303.TW', '5347.TWO', '3711.TW'] },
@@ -81,9 +81,11 @@ async function fetchTickerSeries(ticker) {
         rows.push({ date: new Date(ts[i] * 1000).toISOString().slice(0, 10), close: c, volume: Number.isFinite(v) ? v : 0 });
       }
     }
-    if (rows.length >= 60) {
-      quoteCache.set(ticker, rows);
-      return rows;
+    const dropFrom = process.env.SECTOR_DROP_FROM;
+    const kept = dropFrom ? rows.filter((r) => r.date < dropFrom) : rows;
+    if (kept.length >= 60) {
+      quoteCache.set(ticker, kept);
+      return kept;
     }
   } catch (_) {}
   return null;
@@ -95,6 +97,93 @@ function classifyZone(bias10m) {
   if (bias10m < 4.5) return 'warm';
   if (bias10m < 10) return 'hot';
   return 'boil';
+}
+
+
+// 與第 130–135 行當日計算完全相同的公式，套用到序列中的任一天
+const BREAKOUT_VOL_MULT = 1.2; // 沿用現行 isBreakout 內建常數
+const LOOKBACK = 20;
+
+function buildDailyFlags(indexSeries) {
+  const out = [];
+  for (let i = LOOKBACK; i < indexSeries.length; i++) {
+    const row = indexSeries[i];
+    const prev20Vols = indexSeries.slice(i - LOOKBACK, i).map((r) => r.totalVol).filter((v) => v > 0);
+    const avgVol20 = prev20Vols.length > 0 ? prev20Vols.reduce((a, b) => a + b, 0) / prev20Vols.length : 0;
+    const volMultiple = avgVol20 > 0 ? Number((row.totalVol / avgVol20).toFixed(2)) : 1.0;
+    const prev20High = Math.max(...indexSeries.slice(i - LOOKBACK, i).map((r) => r.indexVal));
+    const priceBreakout = row.indexVal >= prev20High;
+    out.push({
+      date: row.date,
+      priceBreakout,
+      isBreakout: priceBreakout && volMultiple >= BREAKOUT_VOL_MULT,
+      // 輕觀察（第一階段）：創前 20 日新高，但量能倍數低於突破門檻；「接近前高」需待校準，暫不納入
+      isLightWatch: priceBreakout && volMultiple < BREAKOUT_VOL_MULT
+    });
+  }
+  return out;
+}
+
+function computeNoWatchState(results) {
+  const byDate = new Map();
+  for (const r of results) {
+    for (const f of r.dailyFlags || []) {
+      if (!byDate.has(f.date)) byDate.set(f.date, { date: f.date, dailyWatch: 0, lightWatch: 0, sectors: 0 });
+      const d = byDate.get(f.date);
+      d.sectors++;
+      if (f.isBreakout) d.dailyWatch++;
+      else if (f.isLightWatch) d.lightWatch++;
+    }
+  }
+  const days = [...byDate.values()].sort((a, b) => (a.date < b.date ? -1 : 1)).map((d) => {
+    let state;
+    if (d.dailyWatch >= 1) state = 'ACTIVE_WATCH';
+    else if (d.lightWatch >= 1) state = 'DEGRADED_DAY';
+    else state = 'NO_WATCH';
+    return { ...d, state };
+  });
+  if (days.length === 0) return null;
+  const last = days[days.length - 1];
+
+  let streakDays = 0;
+  for (let i = days.length - 1; i >= 0 && days[i].state === 'NO_WATCH'; i--) streakDays++;
+
+  const rolling20dNoWatch = days.slice(-20).filter((d) => d.state === 'NO_WATCH').length;
+
+  const month = last.date.slice(0, 7);
+  const monthDays = days.filter((d) => d.date.slice(0, 7) === month);
+  const mtdNoWatch = monthDays.filter((d) => d.state === 'NO_WATCH').length;
+  const wadeLeftRef = mtdNoWatch >= 5 ? 'REF_5' : mtdNoWatch >= 3 ? 'REF_3' : 'NONE';
+
+  // 舊欄位 noWatchDays22d：改用修正後的同一規則，視窗仍為最近 22 個交易日
+  const last22 = days.slice(-22);
+  const noWatchDays22d = last22.filter((d) => d.state === 'NO_WATCH').length;
+  // 舊口徑（只看價格、含降級日）供對照，不寫入舊欄位
+  const noWatchDays22dInclDegraded = last22.filter((d) => d.dailyWatch === 0).length;
+
+  return {
+    noWatchDays22d,
+    noWatchState: {
+      tradeDate: last.date,
+      state: last.state,
+      dailyWatch: last.dailyWatch,
+      lightWatch: last.lightWatch,
+      streakDays,
+      rolling20dNoWatch,
+      mtdNoWatch,
+      mtdMonth: month,
+      mtdNoWatchDates: monthDays.filter((d) => d.state === 'NO_WATCH').map((d) => d.date),
+      wadeLeftRef,
+      noWatchDays22d,
+      noWatchDays22dInclDegraded,
+      history: last22.map((d) => ({ date: d.date, state: d.state, dailyWatch: d.dailyWatch, lightWatch: d.lightWatch })),
+      rule: 'breakout = 族群指數 >= 前 20 日最高 且 量能倍數 >= 1.2（當日與歷史日同一規則）',
+      lightWatchRule: '創前 20 日新高但量能倍數 < 1.2；接近前高暫不納入（門檻待校準）',
+      causeTag: null,
+      regimeActionHint: null,
+      phase2Note: 'causeTag 與 regimeActionHint 需要第二階段資料（漲跌家數、跌停、長均線距離等），本階段不計算'
+    }
+  };
 }
 
 async function computeSectorMetrics(sector) {
@@ -142,12 +231,9 @@ async function computeSectorMetrics(sector) {
     bias10m,
     vol: volMultiple,
     isBreakout,
-    recent22Breakouts: indexSeries.slice(-22).map((row, idx, arr) => {
-      if (idx === 0) return false;
-      const start = Math.max(0, idx - 20);
-      const localHigh = Math.max(...arr.slice(start, idx).map((x) => x.indexVal));
-      return row.indexVal >= localHigh;
-    })
+    // 逐日判定：與當日 isBreakout 同一規則（創前 20 日新高 且 量能倍數 >= 1.2），
+    // 回看一律取完整序列的前 20 筆，修正舊版 22 日切片第一天固定 false、前段回看不足 20 日的問題。
+    dailyFlags: buildDailyFlags(indexSeries)
   };
 }
 
@@ -165,20 +251,19 @@ async function main() {
   }
   if (results.length < 30) throw new Error(`有效族群僅 ${results.length} 族，中止覆蓋。`);
 
-  let noWatchDays22d = 0;
-  for (let d = 0; d < 22; d++) {
-    if (!results.some((r) => r.recent22Breakouts?.[d] === true)) noWatchDays22d++;
-  }
-  const cleanSectors = results.map(({ recent22Breakouts, ...rest }) => rest);
+  const nw = computeNoWatchState(results);
+  if (!nw) throw new Error('無法計算無觀察狀態，中止覆蓋。');
+  const { noWatchDays22d, noWatchState } = nw;
+  const cleanSectors = results.map(({ dailyFlags, ...rest }) => rest);
 
   let existing = {};
   try { existing = JSON.parse(await readFile(SNAPSHOT_PATH, 'utf8')); } catch (_) {}
 
   await mkdir(dirname(SNAPSHOT_PATH), { recursive: true });
   const tmpPath = `${SNAPSHOT_PATH}.tmp`;
-  await writeFile(tmpPath, JSON.stringify({ ...existing, sectorsUpdatedAt: new Date().toISOString(), noWatchDays22d, sectors: cleanSectors }, null, 2), 'utf8');
+  await writeFile(tmpPath, JSON.stringify({ ...existing, sectorsUpdatedAt: new Date().toISOString(), noWatchDays22d, sectors: cleanSectors, noWatchState }, null, 2), 'utf8');
   await rename(tmpPath, SNAPSHOT_PATH);
-  console.log(`\n完成！已更新 ${cleanSectors.length} 族與無觀察天數 (${noWatchDays22d} 天)`);
+  console.log(`\n完成！已更新 ${cleanSectors.length} 族與無觀察天數 (${noWatchDays22d} 天)；${noWatchState.tradeDate} ${noWatchState.state}，當月無觀察 ${noWatchState.mtdNoWatch} 次`);
 }
 
 main().catch((err) => { console.error('執行失敗：', err.message); process.exit(1); });
