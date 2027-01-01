@@ -1,5 +1,5 @@
 {
-  "sectorsUpdatedAt": "2027-01-01T09:02:26.404Z",
+  "sectorsUpdatedAt": "2027-01-01T15:18:50.709Z",
   "noWatchDays22d": 3,
   "sectors": [
     {
@@ -408,9 +408,9 @@
   "s5fi50": 35.78,
   "spxClose": 7265.61,
   "rspClose": 213.32,
-  "tvUpdatedAt": "2027-01-01T09:00:56.357Z",
+  "tvUpdatedAt": "2027-01-01T15:18:22.167Z",
   "marginMeta": {
-    "updatedAt": "2027-01-01T09:02:00.301Z",
+    "updatedAt": "2027-01-01T15:18:15.654Z",
     "method": "official-whole-market",
     "twseTradeDate": "2026-12-31",
     "twsePrevTradeDate": "2026-12-30",
@@ -3222,7 +3222,7 @@
     }
   ],
   "spxMeta": {
-    "updatedAt": "2027-01-01T09:00:56.218Z",
+    "updatedAt": "2027-01-01T15:18:21.677Z",
     "latestDate": "2026-12-31",
     "source": "Yahoo ^GSPC",
     "count": 400
@@ -3238,7 +3238,7 @@
     "prevTradeDate": "2026-12-30",
     "method": "TradingView public chart daily close: INDEX:MMTW (percent above 20-day MA) / INDEX:S5FI (S&P 500 percent above 50-day MA)",
     "source": "TradingView (Barchart upstream), no login",
-    "elapsedMs": 20138
+    "elapsedMs": 20491
   },
   "noWatchState": {
     "tradeDate": "2026-12-31",
