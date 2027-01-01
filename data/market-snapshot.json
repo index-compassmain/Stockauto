@@ -1,5 +1,5 @@
 {
-  "sectorsUpdatedAt": "2026-12-31T15:16:50.782Z",
+  "sectorsUpdatedAt": "2027-01-01T00:48:50.458Z",
   "noWatchDays22d": 3,
   "sectors": [
     {
@@ -17,7 +17,7 @@
       "cat": "核心細分",
       "zone": "boil",
       "bias10m": 15.3,
-      "vol": 1.05,
+      "vol": 1.02,
       "isBreakout": false
     },
     {
@@ -26,7 +26,7 @@
       "cat": "核心細分",
       "zone": "ice",
       "bias10m": -14.1,
-      "vol": 0.65,
+      "vol": 0.64,
       "isBreakout": false
     },
     {
@@ -35,7 +35,7 @@
       "cat": "核心細分",
       "zone": "ice",
       "bias10m": -25.2,
-      "vol": 0.56,
+      "vol": 0.55,
       "isBreakout": false
     },
     {
@@ -44,7 +44,7 @@
       "cat": "核心細分",
       "zone": "ice",
       "bias10m": -30.7,
-      "vol": 0.69,
+      "vol": 0.68,
       "isBreakout": false
     },
     {
@@ -53,7 +53,7 @@
       "cat": "核心細分",
       "zone": "ice",
       "bias10m": -22.9,
-      "vol": 0.65,
+      "vol": 0.64,
       "isBreakout": false
     },
     {
@@ -62,7 +62,7 @@
       "cat": "核心細分",
       "zone": "ice",
       "bias10m": -30.2,
-      "vol": 0.34,
+      "vol": 0.33,
       "isBreakout": false
     },
     {
@@ -71,7 +71,7 @@
       "cat": "核心細分",
       "zone": "ice",
       "bias10m": -40.3,
-      "vol": 1.47,
+      "vol": 1.45,
       "isBreakout": false
     },
     {
@@ -80,7 +80,7 @@
       "cat": "核心細分",
       "zone": "ice",
       "bias10m": -24.3,
-      "vol": 3.34,
+      "vol": 3.31,
       "isBreakout": false
     },
     {
@@ -89,7 +89,7 @@
       "cat": "核心細分",
       "zone": "ice",
       "bias10m": -39,
-      "vol": 0.79,
+      "vol": 0.76,
       "isBreakout": false
     },
     {
@@ -98,7 +98,7 @@
       "cat": "核心細分",
       "zone": "cold",
       "bias10m": -6.8,
-      "vol": 1.11,
+      "vol": 1.08,
       "isBreakout": false
     },
     {
@@ -107,7 +107,7 @@
       "cat": "核心細分",
       "zone": "warm",
       "bias10m": 2.5,
-      "vol": 0.96,
+      "vol": 0.95,
       "isBreakout": false
     },
     {
@@ -143,7 +143,7 @@
       "cat": "上市類股",
       "zone": "cold",
       "bias10m": -3.9,
-      "vol": 0.55,
+      "vol": 0.53,
       "isBreakout": false
     },
     {
@@ -152,7 +152,7 @@
       "cat": "上市類股",
       "zone": "cold",
       "bias10m": -5,
-      "vol": 0.62,
+      "vol": 0.61,
       "isBreakout": false
     },
     {
@@ -170,7 +170,7 @@
       "cat": "上市類股",
       "zone": "hot",
       "bias10m": 5.3,
-      "vol": 0.88,
+      "vol": 0.86,
       "isBreakout": false
     },
     {
@@ -179,7 +179,7 @@
       "cat": "上市類股",
       "zone": "ice",
       "bias10m": -31.7,
-      "vol": 0.64,
+      "vol": 0.63,
       "isBreakout": false
     },
     {
@@ -197,7 +197,7 @@
       "cat": "上市類股",
       "zone": "boil",
       "bias10m": 36.6,
-      "vol": 2.22,
+      "vol": 2.21,
       "isBreakout": true
     },
     {
@@ -224,7 +224,7 @@
       "cat": "上市類股",
       "zone": "boil",
       "bias10m": 17.8,
-      "vol": 1.5,
+      "vol": 1.49,
       "isBreakout": true
     },
     {
@@ -233,7 +233,7 @@
       "cat": "上市類股",
       "zone": "cold",
       "bias10m": -4.8,
-      "vol": 0.66,
+      "vol": 0.65,
       "isBreakout": false
     },
     {
@@ -242,7 +242,7 @@
       "cat": "上市類股",
       "zone": "cold",
       "bias10m": -4.7,
-      "vol": 0.62,
+      "vol": 0.61,
       "isBreakout": false
     },
     {
@@ -251,7 +251,7 @@
       "cat": "上市類股",
       "zone": "warm",
       "bias10m": 0.7,
-      "vol": 0.98,
+      "vol": 0.97,
       "isBreakout": false
     },
     {
@@ -269,7 +269,7 @@
       "cat": "上市類股",
       "zone": "hot",
       "bias10m": 7.2,
-      "vol": 1.66,
+      "vol": 1.63,
       "isBreakout": false
     },
     {
@@ -296,7 +296,7 @@
       "cat": "上市類股",
       "zone": "boil",
       "bias10m": 21.8,
-      "vol": 0.92,
+      "vol": 0.89,
       "isBreakout": false
     },
     {
@@ -323,7 +323,7 @@
       "cat": "上市類股",
       "zone": "cold",
       "bias10m": -7.8,
-      "vol": 0.65,
+      "vol": 0.64,
       "isBreakout": false
     },
     {
@@ -341,7 +341,7 @@
       "cat": "上市類股",
       "zone": "warm",
       "bias10m": 0.5,
-      "vol": 1.39,
+      "vol": 1.38,
       "isBreakout": true
     },
     {
@@ -350,7 +350,7 @@
       "cat": "上市類股",
       "zone": "cold",
       "bias10m": -7.8,
-      "vol": 2.12,
+      "vol": 2.11,
       "isBreakout": false
     },
     {
@@ -359,7 +359,7 @@
       "cat": "上市類股",
       "zone": "cold",
       "bias10m": -5.8,
-      "vol": 1.55,
+      "vol": 1.52,
       "isBreakout": false
     },
     {
@@ -368,7 +368,7 @@
       "cat": "上市類股",
       "zone": "ice",
       "bias10m": -10.6,
-      "vol": 2,
+      "vol": 1.99,
       "isBreakout": false
     },
     {
@@ -395,22 +395,22 @@
       "cat": "上市類股",
       "zone": "warm",
       "bias10m": -0.4,
-      "vol": 1.71,
+      "vol": 1.69,
       "isBreakout": false
     }
   ],
-  "tradeDate": "2026-12-30",
-  "labelDate": "12/30",
+  "tradeDate": "2026-12-31",
+  "labelDate": "12/31",
   "sourceLabel": "TradingView MMTW / S5FI",
-  "prevMm20": 48.26,
-  "mm20": 38.18,
-  "prevS5fi50": 50.09,
-  "s5fi50": 42.14,
-  "spxClose": 7295.34,
-  "rspClose": 214.25,
-  "tvUpdatedAt": "2026-12-31T13:39:33.224Z",
+  "prevMm20": 38.18,
+  "mm20": 33.05,
+  "prevS5fi50": 42.14,
+  "s5fi50": 35.78,
+  "spxClose": 7265.61,
+  "rspClose": 213.32,
+  "tvUpdatedAt": "2027-01-01T00:48:20.937Z",
   "marginMeta": {
-    "updatedAt": "2026-12-31T15:16:19.921Z",
+    "updatedAt": "2027-01-01T00:48:11.745Z",
     "method": "official-whole-market",
     "twseTradeDate": "2026-12-31",
     "twsePrevTradeDate": "2026-12-30",
@@ -3216,13 +3216,13 @@
     {
       "date": "2026-12-31",
       "md": "12/31",
-      "close": 7295.34,
-      "chg": -36.1,
-      "volume": 248937307
+      "close": 7265.61,
+      "chg": -65.83,
+      "volume": 2139651000
     }
   ],
   "spxMeta": {
-    "updatedAt": "2026-12-31T15:15:47.317Z",
+    "updatedAt": "2027-01-01T00:48:20.728Z",
     "latestDate": "2026-12-31",
     "source": "Yahoo ^GSPC",
     "count": 400
@@ -3231,14 +3231,14 @@
   "prevMarginRatio": 159.4,
   "otcMarginRatio": 157.6,
   "prevOtcMarginRatio": 156.7,
-  "vixClose": 17.53,
+  "vixClose": 17.69,
   "prevVixClose": 16.82,
   "breadthMeta": {
-    "tradeDate": "2026-12-30",
-    "prevTradeDate": "2026-12-29",
+    "tradeDate": "2026-12-31",
+    "prevTradeDate": "2026-12-30",
     "method": "TradingView public chart daily close: INDEX:MMTW (percent above 20-day MA) / INDEX:S5FI (S&P 500 percent above 50-day MA)",
     "source": "TradingView (Barchart upstream), no login",
-    "elapsedMs": 20476
+    "elapsedMs": 20209
   },
   "noWatchState": {
     "tradeDate": "2026-12-31",
